@@ -597,3 +597,25 @@ describe('duplicate link guard (A5)', () => {
     expect(forced.status).toBe(201);
   });
 });
+
+describe('GET /og/:id.svg (B5 동적 공유 카드)', () => {
+  it('returns an SVG card for an existing post', async () => {
+    const { env } = makeEnv();
+    const res = await app.request('https://feedlog.yunyun.page/og/post001.svg', {}, env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('image/svg+xml');
+    const svg = await res.text();
+    expect(svg).toContain('<svg');
+    expect(svg).toContain('테스트 노트');
+    expect(svg).toContain('NOTE');
+  });
+
+  it('returns 404 for a missing post', async () => {
+    const { env } = makeEnv((sql) => {
+      if (sql.includes('FROM posts WHERE id = ?')) return { first: null };
+      return defaultHandler(sql);
+    });
+    const res = await app.request('https://feedlog.yunyun.page/og/missing.svg', {}, env);
+    expect(res.status).toBe(404);
+  });
+});

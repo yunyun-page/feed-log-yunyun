@@ -38,7 +38,8 @@ export function edgeCache(): MiddlewareHandler<{ Bindings: Env }> {
     try {
       const hit = await cache.match(key);
       if (hit) {
-        c.res = hit;
+        // Cache API 응답 헤더는 immutable일 수 있어 복사본으로 교체한다 (뒤 미들웨어가 헤더 수정).
+        c.res = new Response(hit.body, hit);
         return;
       }
     } catch {

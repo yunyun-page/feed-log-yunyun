@@ -13,11 +13,12 @@ const app = new Hono<{ Bindings: Env }>();
 
 app.use('*', securityHeaders());
 
-// 읽기 전용 공개 응답: ETag(조건부 304) + Cache API + 압축
+// 읽기 전용 공개 응답: 압축(가장 바깥) → ETag(조건부 304) → Cache API 순으로 감싼다.
+// Cache API에는 비압축 응답만 저장해야 Accept-Encoding이 다른 클라이언트에 gzip 본문이 새지 않는다.
 for (const path of ['/api/tags', '/rss.xml', '/sitemap.xml', '/export.json', '/export.opml', '/tags/*']) {
+  app.use(path, compress());
   app.use(path, etag());
   app.use(path, edgeCache());
-  app.use(path, compress());
 }
 
 app.route('/', publicRoutes);
