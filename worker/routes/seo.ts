@@ -139,8 +139,8 @@ seoRoutes.get('/p/:id', async (c) => {
 });
 
 /** B5: 게시물별 동적 공유 카드 (1200×630 SVG) */
-seoRoutes.get('/og/:id.svg', async (c) => {
-  // Hono 파라미터는 '.svg' 접미사까지 포함할 수 있어 제거 후 조회한다.
+seoRoutes.get('/og/:id{[^/]+\\.svg}', async (c) => {
+  // Hono 파라미터에 '.svg' 접미사가 포함되므로 제거 후 조회한다.
   const postId = (c.req.param('id') || '').replace(/\.svg$/i, '');
   const post = await getPostById(c.env.DB, postId);
   if (!post) {

@@ -600,7 +600,14 @@ describe('duplicate link guard (A5)', () => {
 
 describe('GET /og/:id.svg (B5 동적 공유 카드)', () => {
   it('returns an SVG card for an existing post', async () => {
-    const { env } = makeEnv();
+    const seenIds: unknown[] = [];
+    const { env } = makeEnv((sql, args) => {
+      if (sql.includes('FROM posts WHERE id = ?')) {
+        seenIds.push(args[0]);
+        return { first: args[0] === 'post001' ? POST_ROW : null };
+      }
+      return defaultHandler(sql);
+    });
     const res = await app.request('https://feedlog.yunyun.page/og/post001.svg', {}, env);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('image/svg+xml');
@@ -608,6 +615,7 @@ describe('GET /og/:id.svg (B5 동적 공유 카드)', () => {
     expect(svg).toContain('<svg');
     expect(svg).toContain('테스트 노트');
     expect(svg).toContain('NOTE');
+    expect(seenIds).toEqual(['post001']);
   });
 
   it('returns 404 for a missing post', async () => {

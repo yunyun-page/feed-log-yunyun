@@ -68,18 +68,17 @@ afterEach(() => {
 });
 
 describe('public cache middleware (A2)', () => {
-  it('stores an uncompressed response and serves it to clients without gzip', async () => {
+  it('stores an uncompressed response and serves plain JSON on cache hits', async () => {
     const cache = new FakeCache();
     (globalThis as { caches?: unknown }).caches = { default: cache };
     const env = makeEnv();
     const url = 'https://feedlog.yunyun.page/api/tags';
 
-    const gzipRes = await app.request(url, { headers: { 'accept-encoding': 'gzip' } }, env);
-    expect(gzipRes.status).toBe(200);
-    expect(gzipRes.headers.get('content-encoding')).toBe('gzip');
-    const gzipBytes = new Uint8Array(await gzipRes.arrayBuffer());
-    expect(gzipBytes[0]).toBe(0x1f);
-    expect(gzipBytes[1]).toBe(0x8b);
+    // Worker는 자체 압축하지 않는다(Cloudflare 엣지 자동 압축 담당).
+    const first = await app.request(url, { headers: { 'accept-encoding': 'gzip' } }, env);
+    expect(first.status).toBe(200);
+    expect(first.headers.get('content-encoding')).toBeNull();
+    expect(await first.json()).toHaveProperty('tags');
 
     const stored = cache.store.get(url);
     expect(stored).toBeTruthy();

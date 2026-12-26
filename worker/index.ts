@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import { compress } from 'hono/compress';
 import { etag } from 'hono/etag';
 import type { Env } from './env.d.ts';
 import { edgeCache } from './lib/cache.ts';
@@ -13,10 +12,11 @@ const app = new Hono<{ Bindings: Env }>();
 
 app.use('*', securityHeaders());
 
-// 읽기 전용 공개 응답: 압축(가장 바깥) → ETag(조건부 304) → Cache API 순으로 감싼다.
-// Cache API에는 비압축 응답만 저장해야 Accept-Encoding이 다른 클라이언트에 gzip 본문이 새지 않는다.
+// 읽기 전용 공개 응답: ETag(조건부 304) → Cache API 순으로 감싼다.
+// 압축은 Worker에서 하지 않는다 — Cloudflare 엣지가 클라이언트 Accept-Encoding에 맞춰 자동 압축하며,
+// Worker가 직접 gzip하면 엣지가 Accept-Encoding을 정규화(gzip, br)해 보내는 특성과 충돌한다.
+// Cache API에는 비압축 응답만 저장된다.
 for (const path of ['/api/tags', '/rss.xml', '/sitemap.xml', '/export.json', '/export.opml', '/tags/*']) {
-  app.use(path, compress());
   app.use(path, etag());
   app.use(path, edgeCache());
 }

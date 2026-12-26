@@ -21,7 +21,7 @@ GitHub 저장소는 Public 상태이며, 시크릿(ADMIN_PASSWORD, SESSION_SECRE
 
 ## Core Entry Points
 - 프론트엔드 진입: `src/main.tsx` → `src/App.tsx` (TanStack Query Provider, 훅 오케스트레이션; 라우팅은 `src/utils/router.ts`의 `readInitialRoute` 기반 SPA)
-- 백엔드 진입: `worker/index.ts` (Hono 앱 조립, 미들웨어 `etag`/`edgeCache`/`compress`, D1/R2/KV 바인딩)
+- 백엔드 진입: `worker/index.ts` (Hono 앱 조립, 미들웨어 `etag`/`edgeCache`, D1/R2/KV 바인딩)
 - 빌드/배포 진입: `package.json` scripts → `vite.config.ts`, `wrangler.jsonc`
 
 ## Commands
