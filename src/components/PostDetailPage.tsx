@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { buildMediaUrl } from '../../shared/media.ts';
+import { buildMediaUrl, resolveLinkImageUrl } from '../../shared/media.ts';
 import type { PostItem, PostMedia } from '../../shared/types.ts';
+import { useI18n } from '../i18n.tsx';
 import { useEscape } from '../hooks/useEscape.ts';
 import { MarkdownBody } from './MarkdownBody.tsx';
 import {
@@ -52,7 +53,9 @@ export function PostDetailPage({
   onOpenMedia,
   onOpenPost,
 }: PostDetailPageProps) {
+  const { t } = useI18n();
   useEscape(!suspended, onClose);
+  const linkImageSrc = resolveLinkImageUrl(post.linkImage, mediaOrigin, 'full');
 
   // 이전/다음 글로 이동하면 페이지 맨 위로 되돌린다
   useEffect(() => {
@@ -66,7 +69,7 @@ export function PostDetailPage({
         <div className="detail-page-header-inner">
           <button type="button" className="back-link" onClick={onClose}>
             <MaterialIcon name="arrow_back" size={18} />
-            <span className="back-label back-label--long">피드로 돌아가기</span>
+            <span className="back-label back-label--long">{t('detail.back')}</span>
             <span className="back-label back-label--short">피드</span>
           </button>
           <span className="header-divider detail-header-divider" aria-hidden="true" />
@@ -81,11 +84,11 @@ export function PostDetailPage({
               className={`detail-save-btn${isBookmarked ? ' is-saved' : ''}`}
               onClick={() => onToggleBookmark(post.id)}
               aria-pressed={isBookmarked}
-              aria-label={isBookmarked ? '저장됨' : '저장'}
+              aria-label={isBookmarked ? t('detail.saved') : t('detail.save')}
               title={isBookmarked ? '저장함에서 제거' : '저장함에 추가'}
             >
               <MaterialIcon name={isBookmarked ? 'bookmark' : 'bookmark_border'} size={16} filled={isBookmarked} />
-              <span className="detail-save-label">{isBookmarked ? '저장됨' : '저장'}</span>
+              <span className="detail-save-label">{isBookmarked ? t('detail.saved') : t('detail.save')}</span>
             </button>
             <button
               type="button"
@@ -111,7 +114,7 @@ export function PostDetailPage({
                 <time className="feed-time" dateTime={post.createdAt} title={formatFullDateTime(post.createdAt)}>
                   {formatDotDate(post.createdAt)}
                 </time>
-                <span className="feed-time">· {estimateReadingMinutes(post.body)}분 읽기</span>
+                <span className="feed-time">· {t('detail.reading', { n: estimateReadingMinutes(post.body) })}</span>
               </div>
               <span className="feed-meta-views" title={`조회수 ${post.viewCount}`}>
                 <MaterialIcon name="visibility" size={16} />
@@ -149,15 +152,16 @@ export function PostDetailPage({
               rel="noopener noreferrer"
               className="link-preview-card link-preview-card--news"
             >
-              {post.linkImage && (
+              {linkImageSrc && (
                 <img
-                  src={post.linkImage}
+                  src={linkImageSrc}
                   alt={post.linkTitle || ''}
                   width={1200}
                   height={675}
                   className="link-preview-thumb"
                   loading="lazy"
                   decoding="async"
+                  referrerPolicy="no-referrer"
                   onLoad={(e) => e.currentTarget.classList.add('is-loaded')}
                 />
               )}
@@ -184,7 +188,7 @@ export function PostDetailPage({
             >
               <span className="detail-ref-head">
                 <span className="detail-ref-head-left">
-                  <span className="type-pill type-pill--news">관련 News</span>
+                  <span className="type-pill type-pill--news">{t('detail.relatedNews')}</span>
                   <span className="detail-ref-domain">{post.linkDomain || post.linkUrl}</span>
                 </span>
                 <MaterialIcon name="open_in_new" size={18} />
@@ -220,15 +224,15 @@ export function PostDetailPage({
 
           <footer className="detail-footer">
             <div className="detail-footer-row">
-              <span className="detail-author">작성자 @yunyun · 공개 아카이브</span>
+              <span className="detail-author">{t('detail.author')}</span>
               <button
                 type="button"
                 className="glass-btn detail-share-btn"
                 onClick={() => onShare(post)}
-                title="퍼머링크 복사"
+                title={t('detail.share')}
               >
                 <MaterialIcon name="share" size={16} />
-                <span>링크 공유</span>
+                <span>{t('detail.share')}</span>
               </button>
             </div>
 
@@ -236,7 +240,7 @@ export function PostDetailPage({
               <nav className="post-nav" aria-label="이전 및 다음 글">
                 {prevPost ? (
                   <button type="button" className="post-nav-item" onClick={() => onOpenPost(prevPost)}>
-                    <span className="post-nav-label">이전 글 · {prevPost.type === 'note' ? 'Note' : 'News'}</span>
+                    <span className="post-nav-label">{t('detail.prev')} · {prevPost.type === 'note' ? 'Note' : 'News'}</span>
                     <span className="post-nav-title">{prevPost.title || '제목 없는 기록'}</span>
                   </button>
                 ) : (
@@ -248,7 +252,7 @@ export function PostDetailPage({
                     className="post-nav-item post-nav-item--next"
                     onClick={() => onOpenPost(nextPost)}
                   >
-                    <span className="post-nav-label">다음 글 · {nextPost.type === 'note' ? 'Note' : 'News'}</span>
+                    <span className="post-nav-label">{t('detail.next')} · {nextPost.type === 'note' ? 'Note' : 'News'}</span>
                     <span className="post-nav-title">{nextPost.title || '제목 없는 기록'}</span>
                   </button>
                 )}

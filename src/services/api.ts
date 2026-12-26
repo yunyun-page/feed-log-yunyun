@@ -1,5 +1,6 @@
 import type {
   AppConfig,
+  BookmarksResponse,
   FeedResponse,
   FeedSort,
   LinkPreview,
@@ -9,6 +10,17 @@ import type {
   TagsResponse,
 } from '../../shared/types.ts';
 
+export class ApiError extends Error {
+  status: number;
+  data: Record<string, unknown>;
+  constructor(message: string, status: number, data: Record<string, unknown> = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+  }
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     credentials: 'include',
@@ -16,7 +28,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
-    throw new Error(data.error || `요청 실패 (${res.status})`);
+    throw new ApiError(data.error || `요청 실패 (${res.status})`, res.status, data as Record<string, unknown>);
   }
   return data;
 }
@@ -56,7 +68,7 @@ export function fetchFeed(params: {
   if (params.type !== 'all') search.set('type', params.type);
   if (params.tag) search.set('tag', params.tag);
   if (params.q?.trim()) search.set('q', params.q.trim());
-  if (params.sort === 'views') search.set('sort', 'views');
+  if (params.sort === 'views' || params.sort === 'relevance') search.set('sort', params.sort);
   if (params.cursor) search.set('cursor', params.cursor);
   if (params.includeStats === false) search.set('stats', '0');
   const qs = search.toString();
@@ -67,12 +79,65 @@ export function fetchPostDetail(id: string): Promise<{ item: PostItem }> {
   return requestJson<{ item: PostItem }>(`/api/posts/${encodeURIComponent(id)}`);
 }
 
+/** A4: 북마크 저장함 등 여러 상세를 단일 요청으로 가져온다. */
+export function fetchPostsBatch(ids: string[]): Promise<{ items: PostItem[] }> {
+  if (ids.length === 0) return Promise.resolve({ items: [] });
+  return requestJson<{ items: PostItem[] }>('/api/posts/batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  });
+}
+
 export function fetchTags(): Promise<TagsResponse> {
   return requestJson<TagsResponse>('/api/tags');
 }
 
+export function fetchBookmarks(): Promise<BookmarksResponse> {
+  return requestJson<BookmarksResponse>('/api/bookmarks');
+}
+
+export function addBookmarkRequest(postId: string): Promise<{ bookmarked: boolean }> {
+  return requestJson<{ bookmarked: boolean }>(`/api/bookmarks/${encodeURIComponent(postId)}`, {
+    method: 'POST',
+  });
+}
+
+export function removeBookmarkRequest(postId: string): Promise<{ bookmarked: boolean }> {
+  return requestJson<{ bookmarked: boolean }>(`/api/bookmarks/${encodeURIComponent(postId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function updateBookmarkReadRequest(
+  postId: string,
+  isRead: boolean
+): Promise<{ postId: string; isRead: boolean }> {
+  return requestJson<{ postId: string; isRead: boolean }>(
+    `/api/bookmarks/${encodeURIComponent(postId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isRead }),
+    }
+  );
+}
+
+export function importBookmarksRequest(ids: string[]): Promise<{ imported: number; bookmarks: BookmarksResponse['bookmarks'] }> {
+  return requestJson<{ imported: number; bookmarks: BookmarksResponse['bookmarks'] }>(
+    '/api/bookmarks/import',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    }
+  );
+}
+
 export async function recordPostView(id: string): Promise<number | null> {
-  const key = `feedlog:viewed:${id}`;
+  // 서버는 일일 고유 방문자 해시로 중복 집계를 막는다. 클라이언트는 같은 날 같은 탭에서의 중복 요청만 줄인다.
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `feedlog:viewed:${day}:${id}`;
   try {
     if (window.sessionStorage.getItem(key)) {
       return null;
@@ -153,6 +218,7 @@ export interface SavePostPayload {
   linkImage?: string | null;
   linkDomain?: string | null;
   isPinned?: boolean;
+  allowDuplicate?: boolean;
   tags: string[];
   media: { id: string; alt?: string }[];
 }

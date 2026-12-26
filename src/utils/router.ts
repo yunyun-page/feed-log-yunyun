@@ -42,7 +42,9 @@ export function readInitialRoute(): InitialRoute {
   const detailMatch = path.match(/^\/p\/([^/]+)$/);
   const typeParam = url.searchParams.get('type');
   const tab: FeedTab = typeParam === 'note' || typeParam === 'news' ? typeParam : 'all';
-  const sort: FeedSort = url.searchParams.get('sort') === 'views' ? 'views' : 'latest';
+  const sortParam = url.searchParams.get('sort');
+  const sort: FeedSort =
+    sortParam === 'views' || sortParam === 'relevance' ? sortParam : 'latest';
 
   return {
     tab,
@@ -67,8 +69,8 @@ export function buildFeedSearchParams(
   if (tab === 'note' || tab === 'news') {
     params.set('type', tab);
   }
-  if (sort === 'views') {
-    params.set('sort', 'views');
+  if (sort === 'views' || sort === 'relevance') {
+    params.set('sort', sort);
   }
   if (tag) {
     params.set('tag', tag);

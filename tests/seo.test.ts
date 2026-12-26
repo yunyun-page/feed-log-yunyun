@@ -122,7 +122,7 @@ describe('GET /p/:id (SSR 메타)', () => {
         ?.attrs.content
     ).toBe('본문 내용입니다.');
     expect(captured.get('meta[property="og:image"], meta[name="twitter:image"]')?.attrs.content).toBe(
-      'https://feedlog.yunyun.page/og-default.png'
+      'https://feedlog.yunyun.page/og/post001.svg'
     );
     expect(captured.get('link[rel="canonical"]')?.attrs.href).toBe('https://feedlog.yunyun.page/p/post001');
     expect(captured.get('meta[property="og:url"]')?.attrs.content).toBe('https://feedlog.yunyun.page/p/post001');

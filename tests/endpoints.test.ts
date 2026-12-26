@@ -6,6 +6,7 @@ import type { Env } from '../worker/env.d.ts';
 interface FakeResult {
   first?: unknown;
   all?: unknown;
+  changes?: number;
 }
 
 type DbHandler = (sql: string, args: unknown[]) => FakeResult;
@@ -29,7 +30,8 @@ function createMockDb(handler: DbHandler) {
       },
       async run() {
         calls.push({ sql, args: bound });
-        return { success: true, meta: { changes: 1 } };
+        const result = handler(sql, bound);
+        return { success: true, meta: { changes: result.changes ?? 1 } };
       },
       async raw() {
         return [];
@@ -71,6 +73,12 @@ function defaultHandler(sql: string): FakeResult {
   }
   if (sql.includes('FROM posts p')) {
     return { all: { results: [POST_ROW] } };
+  }
+  if (sql.includes('FROM posts WHERE id IN')) {
+    return { all: { results: [POST_ROW] } };
+  }
+  if (sql.includes('FROM posts WHERE id = ?')) {
+    return { first: POST_ROW };
   }
   if (sql.includes('FROM tags t')) {
     return {
@@ -314,11 +322,21 @@ describe('GET /api/media/*', () => {
 });
 
 describe('POST /api/posts/:id/view', () => {
-  it('counts once per viewer and skips repeats from the same cookie', async () => {
+  it('counts once per daily visitor hash without issuing a Set-Cookie', async () => {
     let currentViewCount = 3;
-    const { env } = makeEnv((sql) => {
+    const seenVisitors = new Set<string>();
+    const { env } = makeEnv((sql, args) => {
+      if (sql.includes('INSERT OR IGNORE INTO post_view_dedupe')) {
+        const key = `${String(args[0])}|${String(args[1])}|${String(args[2])}`;
+        if (seenVisitors.has(key)) return { changes: 0 };
+        seenVisitors.add(key);
+        return { changes: 1 };
+      }
       if (sql.includes('UPDATE posts SET view_count')) {
         currentViewCount += 1;
+        return { first: { viewCount: currentViewCount } };
+      }
+      if (sql.includes('SELECT view_count AS viewCount FROM posts')) {
         return { first: { viewCount: currentViewCount } };
       }
       if (sql.includes('FROM posts') && sql.includes('WHERE id')) {
@@ -327,26 +345,39 @@ describe('POST /api/posts/:id/view', () => {
       return defaultHandler(sql);
     });
 
-    const first = await app.request('http://localhost/api/posts/post001/view', { method: 'POST' }, env);
+    const first = await app.request(
+      'http://localhost/api/posts/post001/view',
+      { method: 'POST', headers: { 'cf-connecting-ip': '203.0.113.10', 'user-agent': 'agent-a' } },
+      env
+    );
     expect(first.status).toBe(200);
     expect((await first.json()) as { viewCount: number; counted: boolean }).toEqual({
       viewCount: 4,
       counted: true,
     });
-    const cookie = first.headers.get('set-cookie')?.split(';')[0];
-    expect(cookie).toContain('feedlog_viewed=');
+    expect(first.headers.get('set-cookie')).toBeNull();
 
-    const second = await app.request(
+    const repeat = await app.request(
       'http://localhost/api/posts/post001/view',
-      { method: 'POST', headers: { cookie: cookie! } },
+      { method: 'POST', headers: { 'cf-connecting-ip': '203.0.113.10', 'user-agent': 'agent-a' } },
       env
     );
-    expect(second.status).toBe(200);
-    expect((await second.json()) as { viewCount: number; counted: boolean }).toEqual({
+    expect(repeat.status).toBe(200);
+    expect((await repeat.json()) as { viewCount: number; counted: boolean }).toEqual({
       viewCount: 4,
       counted: false,
     });
-    expect(currentViewCount).toBe(4);
+
+    const otherVisitor = await app.request(
+      'http://localhost/api/posts/post001/view',
+      { method: 'POST', headers: { 'cf-connecting-ip': '203.0.113.11', 'user-agent': 'agent-b' } },
+      env
+    );
+    expect((await otherVisitor.json()) as { viewCount: number; counted: boolean }).toEqual({
+      viewCount: 5,
+      counted: true,
+    });
+    expect(currentViewCount).toBe(5);
   });
 
   it('returns 404 JSON for a missing post', async () => {
@@ -411,5 +442,158 @@ describe('unknown API routes', () => {
     expect(res.status).toBe(404);
     expect(res.headers.get('content-type')).toContain('application/json');
     expect(((await res.json()) as { error: string }).error).toBeTruthy();
+  });
+});
+
+describe('POST /api/posts/batch (A4)', () => {
+  it('returns hydrated posts for requested ids and validates input', async () => {
+    const { env } = makeEnv();
+    const ok = await app.request(
+      'http://localhost/api/posts/batch',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids: ['post001'] }),
+      },
+      env
+    );
+    expect(ok.status).toBe(200);
+    const body = (await ok.json()) as { items: { id: string }[] };
+    expect(body.items[0].id).toBe('post001');
+
+    const tooMany = await app.request(
+      'http://localhost/api/posts/batch',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids: Array.from({ length: 51 }, (_, i) => `p${i}`) }),
+      },
+      env
+    );
+    expect(tooMany.status).toBe(400);
+
+    const invalid = await app.request(
+      'http://localhost/api/posts/batch',
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'not-json' },
+      env
+    );
+    expect(invalid.status).toBe(400);
+  });
+});
+
+describe('GET / (C2 bootstrap 주입)', () => {
+  it('injects bootstrap template data into the SPA shell', async () => {
+    const { env } = makeEnv();
+    const res = await app.request('https://feedlog.yunyun.page/', {}, env);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('<template id="bootstrap-data">');
+    expect(html).toContain('"profile":{"name":"FeedLog"');
+    expect(html).toContain('"items":[{"id":"post001"');
+  });
+
+  it('falls back to the raw asset response when DB fails', async () => {
+    const { env } = makeEnv(() => {
+      throw new Error('db down');
+    });
+    const res = await app.request('https://feedlog.yunyun.page/', {}, env);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('<html>');
+    expect(html).not.toContain('bootstrap-data');
+  });
+});
+
+describe('export and per-tag RSS (B1)', () => {
+  function exportHandler(sql: string): FakeResult {
+    if (sql.includes('FROM posts ORDER BY created_at')) {
+      return { all: { results: [{ ...POST_ROW, linkUrl: 'https://example.com/a' }] } };
+    }
+    return defaultHandler(sql);
+  }
+
+  it('serves full JSON export as an attachment', async () => {
+    const { env } = makeEnv(exportHandler);
+    const res = await app.request('https://feedlog.yunyun.page/export.json', {}, env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toContain('attachment');
+    const body = (await res.json()) as {
+      version: number;
+      posts: { id: string }[];
+      tags: unknown[];
+      stats: { totalCount: number };
+    };
+    expect(body.version).toBe(1);
+    expect(body.posts[0].id).toBe('post001');
+    expect(body.tags).toHaveLength(1);
+    expect(body.stats.totalCount).toBe(1);
+  });
+
+  it('serves OPML export', async () => {
+    const { env } = makeEnv(exportHandler);
+    const res = await app.request('https://feedlog.yunyun.page/export.opml', {}, env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/x-opml');
+    const xml = await res.text();
+    expect(xml).toContain('<opml version="2.0">');
+    expect(xml).toContain('https://example.com/a');
+  });
+
+  it('serves per-tag RSS and typed RSS', async () => {
+    const { env } = makeEnv();
+    const tagRes = await app.request('https://feedlog.yunyun.page/tags/ai/rss.xml', {}, env);
+    expect(tagRes.status).toBe(200);
+    expect(tagRes.headers.get('content-type')).toContain('application/rss+xml');
+    const tagXml = await tagRes.text();
+    expect(tagXml).toContain('#ai');
+    expect(tagXml).toContain('/tags/ai/rss.xml');
+
+    const typedRes = await app.request(
+      'https://feedlog.yunyun.page/rss.xml?type=news&limit=5',
+      {},
+      env
+    );
+    expect(typedRes.status).toBe(200);
+    const typedXml = await typedRes.text();
+    expect(typedXml).toContain('FeedLog (@yunyun) — News');
+    expect(typedXml).toContain('type=news');
+  });
+});
+
+describe('duplicate link guard (A5)', () => {
+  it('returns 409 with the existing post id unless allowDuplicate is set', async () => {
+    const { env } = makeEnv((sql) => {
+      if (sql.includes('OR link_url = ?')) {
+        return { first: { id: 'existing123' } };
+      }
+      if (sql.includes('FROM posts WHERE id = ?')) {
+        return { first: { ...POST_ROW, id: 'newpost001', body: '중복 링크 테스트' } };
+      }
+      return defaultHandler(sql);
+    });
+    const token = await createSessionToken('test-session-secret-0123456789');
+    const headers = { 'content-type': 'application/json', cookie: `feedlog_session=${token}` };
+    const payload = {
+      type: 'news',
+      body: '중복 링크 테스트',
+      linkUrl: 'https://example.com/dup',
+      tags: [],
+      media: [],
+    };
+
+    const conflict = await app.request(
+      'http://localhost/api/admin/posts',
+      { method: 'POST', headers, body: JSON.stringify(payload) },
+      env
+    );
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toMatchObject({ duplicatePostId: 'existing123' });
+
+    const forced = await app.request(
+      'http://localhost/api/admin/posts',
+      { method: 'POST', headers, body: JSON.stringify({ ...payload, allowDuplicate: true }) },
+      env
+    );
+    expect(forced.status).toBe(201);
   });
 });

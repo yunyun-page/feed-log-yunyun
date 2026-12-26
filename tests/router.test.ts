@@ -9,10 +9,11 @@ describe('buildFeedSearchParams', () => {
     expect(buildFeedSearchParams('news', 'ai', ' 검색어 ').toString()).toBe('type=news&tag=ai&q=%EA%B2%80%EC%83%89%EC%96%B4');
   });
 
-  it('includes sort only for views', () => {
+  it('includes sort for views and relevance', () => {
     expect(buildFeedSearchParams('all', null, '', 'latest').toString()).toBe('');
     expect(buildFeedSearchParams('all', null, '', 'views').toString()).toBe('sort=views');
     expect(buildFeedSearchParams('news', null, '', 'views').toString()).toBe('type=news&sort=views');
+    expect(buildFeedSearchParams('all', null, 'd1', 'relevance').toString()).toBe('sort=relevance&q=d1');
   });
 
   it('preserves round-trip through URLSearchParams', () => {

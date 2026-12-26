@@ -1,16 +1,17 @@
-import type { ToastVariant } from '../hooks/useToast.ts';
+import type { ToastAction, ToastVariant } from '../hooks/useToast.ts';
 import { AlertIcon, CheckIcon, InfoIcon } from './Icons.tsx';
 
 interface ToastProps {
   message: string;
   variant: ToastVariant;
   durationMs: number;
+  action?: ToastAction | null;
 }
 
-export function Toast({ message, variant, durationMs }: ToastProps) {
+export function Toast({ message, variant, durationMs, action }: ToastProps) {
   return (
     <div
-      className={`toast-pill toast-pill--${variant}`}
+      className={`toast-pill toast-pill--${variant}${action ? ' toast-pill--action' : ''}`}
       style={{ animationDuration: `${durationMs}ms` }}
       role={variant === 'error' ? 'alert' : 'status'}
       aria-live={variant === 'error' ? 'assertive' : 'polite'}
@@ -25,6 +26,15 @@ export function Toast({ message, variant, durationMs }: ToastProps) {
         )}
       </span>
       <span>{message}</span>
+      {action && (
+        <button
+          type="button"
+          className="toast-action-btn"
+          onClick={() => action.onClick()}
+        >
+          {action.label}
+        </button>
+      )}
     </div>
   );
 }

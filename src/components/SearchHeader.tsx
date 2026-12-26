@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FeedSort } from '../../shared/types.ts';
+import { useI18n } from '../i18n.tsx';
 import { CloseIcon } from './Icons.tsx';
 import { MaterialIcon } from './MaterialIcon.tsx';
 
@@ -7,16 +8,15 @@ interface SearchHeaderProps {
   query: string;
   onChangeQuery: (value: string) => void;
   selectedTagName: string | null;
+  /** B1: 태그별 RSS 링크에 사용할 슬러그 */
+  selectedTagSlug?: string | null;
   onClearTag: () => void;
   /** 데스크톱에서 검색바 우측에 통합하는 정렬 컨트롤 (모바일은 툴바 정렬 사용) */
   sort?: FeedSort;
   onSelectSort?: (sort: FeedSort) => void;
+  /** B4: 검색어가 있을 때 관련도 정렬 노출 */
+  showRelevance?: boolean;
 }
-
-const SORT_OPTIONS: { value: FeedSort; label: string }[] = [
-  { value: 'latest', label: '최신순' },
-  { value: 'views', label: '조회순' },
-];
 
 const RECENT_KEY = 'feedlog_recent_searches';
 const MAX_RECENT = 6;
@@ -47,24 +47,32 @@ export function SearchHeader({
   query,
   onChangeQuery,
   selectedTagName,
+  selectedTagSlug,
   onClearTag,
   sort,
   onSelectSort,
+  showRelevance = false,
 }: SearchHeaderProps) {
+  const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const [recent, setRecent] = useState<string[]>(readRecentSearches);
   const [focused, setFocused] = useState(false);
 
+  const sortOptions: { value: FeedSort; label: string }[] = [
+    { value: 'latest', label: t('search.sort.latest') },
+    { value: 'views', label: t('search.sort.views') },
+    ...(showRelevance ? [{ value: 'relevance' as const, label: t('search.sort.relevance') }] : []),
+  ];
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = document.activeElement;
+      const isEditable =
+        target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || (target as HTMLElement | null)?.isContentEditable;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         inputRef.current?.focus();
-      } else if (
-        e.key === '/' &&
-        document.activeElement?.tagName !== 'INPUT' &&
-        document.activeElement?.tagName !== 'TEXTAREA'
-      ) {
+      } else if (e.key === '/' && !isEditable) {
         e.preventDefault();
         inputRef.current?.focus();
       } else if (e.key === 'Escape' && document.activeElement === inputRef.current) {
@@ -111,8 +119,8 @@ export function SearchHeader({
             onKeyDown={(e) => {
               if (e.key === 'Enter') commitSearch(query);
             }}
-            placeholder="Note, News, 도메인, #태그 검색..."
-            aria-label="피드 검색"
+            placeholder={t('search.placeholder')}
+            aria-label={t('search.label')}
             autoComplete="off"
           />
         </div>
@@ -124,7 +132,7 @@ export function SearchHeader({
               onChangeQuery('');
               inputRef.current?.focus();
             }}
-            aria-label="검색어 지우기"
+            aria-label={t('search.clear')}
           >
             <CloseIcon width={16} height={16} />
           </button>
@@ -133,14 +141,14 @@ export function SearchHeader({
           type="button"
           className="sidebar-reset-link search-arrow-btn"
           onClick={() => commitSearch(query)}
-          aria-label="검색 실행"
-          title="검색 실행"
+          aria-label={t('search.run')}
+          title={t('search.run')}
         >
           <MaterialIcon name="arrow_forward" size={18} />
         </button>
         {sort && onSelectSort && (
-          <div className="search-sort-controls" role="group" aria-label="정렬">
-            {SORT_OPTIONS.map((option) => (
+          <div className="search-sort-controls" role="group" aria-label={t('search.sort')}>
+            {sortOptions.map((option) => (
               <button
                 key={option.value}
                 type="button"
@@ -156,11 +164,11 @@ export function SearchHeader({
       </div>
 
       {showRecent && (
-        <div className="glass-panel-strong search-recent" role="group" aria-label="최근 검색">
+        <div className="glass-panel-strong search-recent" role="group" aria-label={t('search.recent')}>
           <div className="search-recent-header">
-            <span>최근 검색</span>
+            <span>{t('search.recent')}</span>
             <button type="button" className="sidebar-reset-link" onClick={clearRecent}>
-              전체 삭제
+              {t('search.clearRecent')}
             </button>
           </div>
           {recent.map((item) => (
@@ -191,9 +199,23 @@ export function SearchHeader({
             title="태그 필터 해제"
             aria-label={`태그 필터 해제: #${selectedTagName}`}
           >
-            <span>태그 필터: #{selectedTagName}</span>
+            <span>
+              {t('search.tagFilter')}: #{selectedTagName}
+            </span>
             <CloseIcon width={14} height={14} />
           </button>
+          {selectedTagSlug && (
+            <a
+              href={`/tags/${encodeURIComponent(selectedTagSlug)}/rss.xml`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="glass-btn icon-square-btn active-filter-rss"
+              aria-label={t('search.tagRss')}
+              title={t('search.tagRss')}
+            >
+              <MaterialIcon name="rss_feed" size={16} />
+            </a>
+          )}
         </div>
       )}
     </div>

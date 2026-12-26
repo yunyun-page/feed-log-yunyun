@@ -1,6 +1,6 @@
 export type PostType = 'note' | 'news';
-/** 피드 정렬 — latest: 고정 게시물 우선+최신순, views: 조회수 순 */
-export type FeedSort = 'latest' | 'views';
+/** 피드 정렬 — latest: 고정 게시물 우선+최신순, views: 조회수 순, relevance: 검색 관련도(FTS 우선) */
+export type FeedSort = 'latest' | 'views' | 'relevance';
 export type MediaPreset = 'feed' | 'full';
 
 export interface PostMedia {
@@ -75,6 +75,26 @@ export interface TagsResponse {
   stats: ArchiveStats;
 }
 
+export interface BookmarkRecord {
+  postId: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface BookmarksResponse {
+  bookmarks: BookmarkRecord[];
+  items: PostItem[];
+}
+
+export interface ExportPayload {
+  version: 1;
+  exportedAt: string;
+  siteOrigin: string;
+  stats: ArchiveStats;
+  tags: TagSummary[];
+  posts: PostItem[];
+}
+
 export interface AppConfig {
   siteOrigin: string;
   mediaOrigin: string;
@@ -83,4 +103,12 @@ export interface AppConfig {
     handle: string;
     bio: string;
   };
+}
+
+/** C2: 홈 HTML 셸에 인라인 주입되는 초기 데이터 (비실행 template 태그, CSP 영향 없음) */
+export interface BootstrapData {
+  config: AppConfig;
+  feed: FeedResponse;
+  tags: TagSummary[];
+  stats: ArchiveStats;
 }

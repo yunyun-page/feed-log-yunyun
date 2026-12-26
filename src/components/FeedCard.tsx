@@ -1,18 +1,13 @@
-import { Suspense, lazy, memo, type ReactNode } from 'react';
-import { buildMediaUrl } from '../../shared/media.ts';
+import { Suspense, lazy, memo, useId, type ReactNode } from 'react';
+import { buildMediaUrl, resolveLinkImageUrl } from '../../shared/media.ts';
 import type { PostItem, PostMedia } from '../../shared/types.ts';
+import { useI18n } from '../i18n.tsx';
 import {
   estimateReadingMinutes,
   formatCompactCount,
   formatDotDate,
   formatFullDateTime,
 } from '../utils/format.ts';
-
-// react-markdown/remark-gfm은 무거운 파서라 초기 번들에서 분리한다.
-// 청크가 도착하기 전에는 본문을 평문으로 먼저 보여주고 도착 즉시 마크다운으로 교체한다.
-const MarkdownBody = lazy(() =>
-  import('./MarkdownBody.tsx').then((m) => ({ default: m.MarkdownBody }))
-);
 import {
   ChevronRightIcon,
   EditIcon,
@@ -22,6 +17,12 @@ import {
 } from './Icons.tsx';
 import { MaterialIcon } from './MaterialIcon.tsx';
 
+// react-markdown/remark-gfm은 무거운 파서라 초기 번들에서 분리한다.
+// 청크가 도착하기 전에는 본문을 평문으로 먼저 보여주고 도착 즉시 마크다운으로 교체한다.
+const MarkdownBody = lazy(() =>
+  import('./MarkdownBody.tsx').then((m) => ({ default: m.MarkdownBody }))
+);
+
 interface FeedCardProps {
   post: PostItem;
   /** 목록 첫 카드 — Stitch featured hero 카드로 크게 렌더링 */
@@ -30,10 +31,15 @@ interface FeedCardProps {
   selectedTag: string | null;
   query?: string;
   isBookmarked: boolean;
+  isRead?: boolean;
   isAdmin: boolean;
+  /** WAI-ARIA Feed Pattern: 목록 내 1-기반 위치와 전체 개수 */
+  position: number;
+  setSize: number;
   onOpenDetail: (post: PostItem) => void;
   onSelectTag: (slug: string) => void;
   onToggleBookmark: (id: string) => void;
+  onToggleRead?: (id: string) => void;
   onShare: (post: PostItem) => void;
   onOpenMedia: (post: PostItem, mediaList: PostMedia[], index: number) => void;
   onTrackView: (id: string) => void;
@@ -42,8 +48,21 @@ interface FeedCardProps {
   onDelete?: (post: PostItem) => void;
 }
 
+/** 검색 연산자(OR/tag:/type:)를 제외한 첫 하이라이트 토큰 */
+export function pickHighlightTerm(query?: string): string {
+  const tokens = (query ?? '').trim().split(/\s+/).filter(Boolean);
+  for (const raw of tokens) {
+    const token = raw.replace(/^"|"$/g, '');
+    if (!token) continue;
+    if (token.toUpperCase() === 'OR') continue;
+    if (/^(tag|type):/i.test(token)) continue;
+    return token;
+  }
+  return '';
+}
+
 function HighlightedText({ text, query }: { text: string; query?: string }) {
-  const keyword = (query ?? '').trim();
+  const keyword = pickHighlightTerm(query);
   if (!keyword) return <>{text}</>;
 
   const lower = text.toLowerCase();
@@ -70,10 +89,14 @@ function FeedCardBase({
   selectedTag,
   query,
   isBookmarked,
+  isRead = false,
   isAdmin,
+  position,
+  setSize,
   onOpenDetail,
   onSelectTag,
   onToggleBookmark,
+  onToggleRead,
   onShare,
   onOpenMedia,
   onTrackView,
@@ -81,16 +104,38 @@ function FeedCardBase({
   onTogglePin,
   onDelete,
 }: FeedCardProps) {
+  const { t } = useI18n();
+  const uid = useId().replace(/:/g, '');
+  const titleId = `${uid}-title`;
+  const bodyId = `${uid}-body`;
+  const linkTitleId = `${uid}-link-title`;
+
+  const highlightTerm = pickHighlightTerm(query);
   const isLongNote =
     post.type === 'note' && (post.body.length > 320 || post.body.split('\n').length > 6);
 
   const featuredMetaIsDomain = post.type === 'news' && Boolean(post.linkDomain || post.linkUrl);
   const featuredMeta = featuredMetaIsDomain
     ? post.linkDomain || post.linkUrl
-    : `yunyun.page · ${estimateReadingMinutes(post.body)}분 읽기`;
+    : `yunyun.page · ${t('detail.reading', { n: estimateReadingMinutes(post.body) })}`;
+
+  const linkImageSrc = resolveLinkImageUrl(post.linkImage, mediaOrigin, 'feed');
+  const labelledBy = post.title ? titleId : post.linkTitle ? linkTitleId : undefined;
+  const articleLabel =
+    !labelledBy && post.type === 'note' ? `Note · ${formatDotDate(post.createdAt)}` : undefined;
 
   return (
-    <article className={`glass-card feed-card feed-card--${post.type}${featured ? ' feed-card--featured' : ''}`}>
+    <article
+      className={`glass-card feed-card feed-card--${post.type}${featured ? ' feed-card--featured' : ''}${isBookmarked && isRead ? ' feed-card--read' : ''}`}
+      role="article"
+      tabIndex={0}
+      aria-labelledby={labelledBy}
+      aria-label={articleLabel}
+      aria-describedby={post.body ? bodyId : undefined}
+      aria-posinset={position}
+      aria-setsize={setSize}
+      data-post-id={post.id}
+    >
       <div className="feed-card-header">
         <div className="feed-card-meta">
           <span className={`type-pill ${post.type === 'note' ? 'type-pill--note' : 'type-pill--news'}`}>
@@ -100,7 +145,14 @@ function FeedCardBase({
           {post.isPinned && (
             <span className="pin-pill">
               <PinIcon width={12} height={12} />
-              고정됨
+              {t('card.pin')}
+            </span>
+          )}
+
+          {isBookmarked && isRead && (
+            <span className="read-pill">
+              <MaterialIcon name="check_circle" size={13} filled />
+              {t('card.read')}
             </span>
           )}
 
@@ -134,7 +186,7 @@ function FeedCardBase({
       </div>
 
       {post.title && (
-        <h2 className="feed-card-title">
+        <h2 className="feed-card-title" id={titleId}>
           <button
             type="button"
             className="feed-card-title-btn"
@@ -148,10 +200,19 @@ function FeedCardBase({
       {post.body && (
         <Suspense
           fallback={
-            <div className={`feed-card-body markdown-prose ${isLongNote ? 'is-clamped' : ''}`}>{post.body}</div>
+            <div
+              id={bodyId}
+              className={`feed-card-body markdown-prose ${isLongNote ? 'is-clamped' : ''}`}
+            >
+              <HighlightedText text={post.body} query={query} />
+            </div>
           }
         >
-          <MarkdownBody className={`feed-card-body markdown-prose ${isLongNote ? 'is-clamped' : ''}`}>
+          <MarkdownBody
+            id={bodyId}
+            highlight={highlightTerm}
+            className={`feed-card-body markdown-prose ${isLongNote ? 'is-clamped' : ''}`}
+          >
             {post.body}
           </MarkdownBody>
         </Suspense>
@@ -163,7 +224,7 @@ function FeedCardBase({
           className="read-more-btn"
           onClick={() => onOpenDetail(post)}
         >
-          <span>{isLongNote ? '전문 읽기' : '상세 보기'}</span>
+          <span>{t('card.readMore')}</span>
           <ChevronRightIcon />
         </button>
       )}
@@ -175,19 +236,20 @@ function FeedCardBase({
           target="_blank"
           rel="noopener noreferrer"
           className={`link-preview-card link-preview-card--news ${
-            post.linkImage ? 'link-preview-card--wide' : 'link-preview-card--compact'
+            linkImageSrc ? 'link-preview-card--wide' : 'link-preview-card--compact'
           }`}
           onClick={() => onTrackView(post.id)}
         >
-          {post.linkImage && (
+          {linkImageSrc && (
             <img
-              src={post.linkImage}
+              src={linkImageSrc}
               alt={post.linkTitle || ''}
               width={1200}
               height={675}
               className="link-preview-thumb"
               loading="lazy"
               decoding="async"
+              referrerPolicy="no-referrer"
               onLoad={(e) => e.currentTarget.classList.add('is-loaded')}
             />
           )}
@@ -196,7 +258,7 @@ function FeedCardBase({
               <ExternalLinkIcon />
               <span>{post.linkDomain || post.linkUrl}</span>
             </span>
-            <span className="link-preview-title">
+            <span className="link-preview-title" id={linkTitleId}>
               <HighlightedText text={post.linkTitle || post.linkUrl} query={query} />
             </span>
             {post.linkDescription && (
@@ -299,14 +361,32 @@ function FeedCardBase({
         </div>
 
         <div className="feed-footer-right">
+          {isBookmarked && onToggleRead && (
+            <button
+              type="button"
+              className={`card-action-btn ${isRead ? 'is-read' : ''}`}
+              onClick={() => onToggleRead(post.id)}
+              aria-pressed={isRead}
+              title={isRead ? t('card.markUnread') : t('card.markRead')}
+            >
+              <MaterialIcon
+                name={isRead ? 'check_circle' : 'radio_button_unchecked'}
+                size={16}
+                filled={isRead}
+              />
+              <span className="card-action-label">
+                {isRead ? t('card.markUnread') : t('card.markRead')}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             className="card-action-btn"
             onClick={() => onShare(post)}
-            title="퍼머링크 복사"
+            title={t('card.share')}
           >
             <MaterialIcon name="share" size={16} />
-            <span>공유</span>
+            <span className="card-action-label">{t('card.share')}</span>
           </button>
           <button
             type="button"
@@ -315,38 +395,38 @@ function FeedCardBase({
             aria-pressed={isBookmarked}
           >
             <MaterialIcon name={isBookmarked ? 'bookmark' : 'bookmark_border'} size={16} filled={isBookmarked} />
-            <span>{isBookmarked ? '저장됨' : '저장'}</span>
+            <span className="card-action-label">{isBookmarked ? t('card.saved') : t('card.save')}</span>
           </button>
           {isAdmin && (
             <>
-            <button
-              type="button"
-              className="card-action-btn"
-              onClick={() => onTogglePin?.(post)}
-              title={post.isPinned ? '고정 해제' : '상단 고정'}
-              aria-label={post.isPinned ? '상단 고정 해제' : '상단에 고정'}
-              aria-pressed={post.isPinned}
-            >
-              <PinIcon />
-            </button>
-            <button
-              type="button"
-              className="card-action-btn"
-              onClick={() => onEdit?.(post)}
-              title="수정"
-              aria-label="포스트 수정"
-            >
-              <EditIcon />
-            </button>
-            <button
-              type="button"
-              className="card-action-btn is-danger"
-              onClick={() => onDelete?.(post)}
-              title="삭제"
-              aria-label="포스트 삭제"
-            >
-              <TrashIcon />
-            </button>
+              <button
+                type="button"
+                className="card-action-btn"
+                onClick={() => onTogglePin?.(post)}
+                title={post.isPinned ? t('card.unpin') : t('card.pin')}
+                aria-label={post.isPinned ? t('card.unpin') : t('card.pin')}
+                aria-pressed={post.isPinned}
+              >
+                <PinIcon />
+              </button>
+              <button
+                type="button"
+                className="card-action-btn"
+                onClick={() => onEdit?.(post)}
+                title={t('card.edit')}
+                aria-label={t('card.edit')}
+              >
+                <EditIcon />
+              </button>
+              <button
+                type="button"
+                className="card-action-btn is-danger"
+                onClick={() => onDelete?.(post)}
+                title={t('card.delete')}
+                aria-label={t('card.delete')}
+              >
+                <TrashIcon />
+              </button>
             </>
           )}
         </div>

@@ -3,7 +3,7 @@
   "name": "feedlog-yunyun",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-11-22",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "upload_source_maps": false,
   "routes": [
     {
@@ -19,11 +19,16 @@
     // 미존재 경로는 SPA 폴백(200) 대신 정적 404.html로 응답해 소프트 404를 막는다.
     "not_found_handling": "404-page",
     "binding": "ASSETS",
-    // 워커가 직접 처리해야 하는 경로: API·피드·SEO 파일, 게시물/어드민/법적 고지 SPA 라우트
+    // 워커가 직접 처리해야 하는 경로: API·피드·SEO 파일, 홈(부트스트랩 주입), 게시물/어드민/법적 고지 SPA 라우트
     "run_worker_first": [
+      "/",
       "/api/*",
       "/rss.xml",
       "/sitemap.xml",
+      "/tags/*",
+      "/export.json",
+      "/export.opml",
+      "/og/*",
       "/p/*",
       "/admin",
       "/admin/*",
@@ -43,6 +48,12 @@
     {
       "binding": "MEDIA",
       "bucket_name": "feedlog-media"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "CACHE",
+      "id": "901ae0123e8e47d598856272c191b2b6"
     }
   ],
   "observability": {

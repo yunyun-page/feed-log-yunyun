@@ -1,4 +1,6 @@
 import type { PostType } from '../../shared/types.ts';
+import { savePostPayloadSchema } from '../../shared/schemas.ts';
+import { normalizeExternalUrl } from './urlClean.ts';
 
 export interface ParsedSaveData {
   type: PostType;
@@ -10,6 +12,7 @@ export interface ParsedSaveData {
   linkImage: string | null;
   linkDomain: string | null;
   isPinned: boolean;
+  allowDuplicate: boolean;
   tags: string[];
   media: { id: string; alt?: string }[];
 }
@@ -18,86 +21,44 @@ export type ParseSaveResult =
   | { ok: true; data: ParsedSaveData }
   | { ok: false; error: string };
 
-const MAX_BODY_CHARS = 50_000;
-const MAX_TITLE_CHARS = 200;
-const MAX_INPUT_TAGS = 50;
-const MAX_LINK_TITLE_CHARS = 500;
-const MAX_LINK_DESCRIPTION_CHARS = 2_000;
-const MAX_URL_CHARS = 2_000;
+/** 기존 클라이언트 호환: 비정상 원소를 제거하고 상한을 적용해 Zod에 넘긴다. */
+function preprocessRawPayload(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const source = raw as Record<string, unknown>;
+  const next: Record<string, unknown> = { ...source };
 
-function isHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
+  if (Array.isArray(source.tags)) {
+    next.tags = source.tags.filter((tag): tag is string => typeof tag === 'string').slice(0, 50);
   }
+  if (Array.isArray(source.media)) {
+    next.media = source.media
+      .filter(
+        (item): item is { id: string; alt?: unknown } =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          typeof (item as { id?: unknown }).id === 'string' &&
+          (item as { id: string }).id.length > 0
+      )
+      .map((item) => ({
+        id: item.id,
+        alt: typeof item.alt === 'string' ? item.alt.slice(0, 180) : undefined,
+      }))
+      .slice(0, 4);
+  }
+  return next;
 }
 
 export function parseSavePayload(raw: unknown): ParseSaveResult {
-  if (!raw || typeof raw !== 'object') {
-    return { ok: false, error: '잘못된 요청 본문입니다.' };
+  const parsed = savePostPayloadSchema.safeParse(preprocessRawPayload(raw));
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { ok: false, error: issue?.message || '잘못된 요청 본문입니다.' };
   }
-  const obj = raw as Record<string, unknown>;
-  const type = obj.type === 'note' || obj.type === 'news' ? obj.type : null;
-  if (!type) {
-    return { ok: false, error: 'type은 note 또는 news여야 합니다.' };
-  }
+  const data = parsed.data;
 
-  const body = typeof obj.body === 'string' ? obj.body.trim() : '';
-  if (body.length > MAX_BODY_CHARS) {
-    return { ok: false, error: `본문은 ${MAX_BODY_CHARS.toLocaleString()}자 이하여야 합니다.` };
-  }
-
-  const linkUrl = typeof obj.linkUrl === 'string' && obj.linkUrl.trim() ? obj.linkUrl.trim() : null;
-  if (linkUrl && (linkUrl.length > MAX_URL_CHARS || !isHttpUrl(linkUrl))) {
-    return { ok: false, error: '링크 URL은 http/https 주소만 허용됩니다.' };
-  }
-  if (!body && !linkUrl) {
-    return { ok: false, error: '본문 또는 링크 URL 중 하나는 반드시 입력해야 합니다.' };
-  }
-
-  const title = typeof obj.title === 'string' && obj.title.trim() ? obj.title.trim() : null;
-  if (title && title.length > MAX_TITLE_CHARS) {
-    return { ok: false, error: `제목은 ${MAX_TITLE_CHARS}자 이하여야 합니다.` };
-  }
-  if (type === 'note' && !title && !body) {
-    return { ok: false, error: 'Note 제목 또는 본문을 입력해 주세요.' };
-  }
-
-  const linkTitle = typeof obj.linkTitle === 'string' ? obj.linkTitle : null;
-  if (linkTitle && linkTitle.length > MAX_LINK_TITLE_CHARS) {
-    return { ok: false, error: '링크 제목이 너무 깁니다.' };
-  }
-  const linkDescription = typeof obj.linkDescription === 'string' ? obj.linkDescription : null;
-  if (linkDescription && linkDescription.length > MAX_LINK_DESCRIPTION_CHARS) {
-    return { ok: false, error: '링크 설명이 너무 깁니다.' };
-  }
-  const linkImage = typeof obj.linkImage === 'string' && obj.linkImage.trim() ? obj.linkImage.trim() : null;
-  if (linkImage && (linkImage.length > MAX_URL_CHARS || !isHttpUrl(linkImage))) {
-    return { ok: false, error: '링크 이미지는 http/https 주소만 허용됩니다.' };
-  }
-
-  const tags = Array.isArray(obj.tags)
-    ? obj.tags.filter((t): t is string => typeof t === 'string').slice(0, MAX_INPUT_TAGS)
-    : [];
-
-  const seenMediaIds = new Set<string>();
-  const media = Array.isArray(obj.media)
-    ? obj.media
-        .filter((m): m is { id: string; alt?: unknown } => {
-          if (!m || typeof m !== 'object') return false;
-          const id = (m as { id?: unknown }).id;
-          if (typeof id !== 'string' || !id || seenMediaIds.has(id)) return false;
-          seenMediaIds.add(id);
-          return true;
-        })
-        .slice(0, 4)
-        .map((m) => ({
-          id: m.id,
-          alt: typeof m.alt === 'string' ? m.alt.slice(0, 180) : undefined,
-        }))
-    : [];
+  const linkUrl = data.linkUrl ? normalizeExternalUrl(data.linkUrl) : null;
+  const linkImage = data.linkImage ? normalizeExternalUrl(data.linkImage) : null;
+  const body = data.body ?? '';
 
   // linkDomain은 클라이언트 값을 신뢰하지 않고 linkUrl에서 서버가 직접 도출한다 (표시 위조 방지).
   let linkDomain: string | null = null;
@@ -109,19 +70,28 @@ export function parseSavePayload(raw: unknown): ParseSaveResult {
     }
   }
 
+  const seenMediaIds = new Set<string>();
+  const media: { id: string; alt?: string }[] = [];
+  for (const item of data.media ?? []) {
+    if (seenMediaIds.has(item.id)) continue;
+    seenMediaIds.add(item.id);
+    media.push({ id: item.id, alt: item.alt });
+  }
+
   return {
     ok: true,
     data: {
-      type,
-      title,
+      type: data.type,
+      title: data.title ?? null,
       body: body || linkUrl || '',
       linkUrl,
-      linkTitle,
-      linkDescription,
+      linkTitle: data.linkTitle ?? null,
+      linkDescription: data.linkDescription ?? null,
       linkImage,
       linkDomain,
-      isPinned: Boolean(obj.isPinned),
-      tags,
+      isPinned: Boolean(data.isPinned),
+      allowDuplicate: Boolean(data.allowDuplicate),
+      tags: data.tags ?? [],
       media,
     },
   };

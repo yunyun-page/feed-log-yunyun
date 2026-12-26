@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildFtsMatchQuery, decodeCursor, encodeCursor } from '../worker/lib/posts.ts';
+import {
+  buildFtsMatchQuery,
+  buildFtsQuery,
+  decodeCursor,
+  encodeCursor,
+  parseSearchQuery,
+} from '../worker/lib/posts.ts';
 
 describe('cursor codec', () => {
   it('round-trips pinned/createdAt/id/viewCount', () => {
@@ -43,5 +49,32 @@ describe('buildFtsMatchQuery', () => {
     expect(buildFtsMatchQuery('"*^()')).toBeNull();
     const many = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].join(' ');
     expect(buildFtsMatchQuery(many)?.split(' AND ')).toHaveLength(6);
+  });
+});
+
+describe('parseSearchQuery / buildFtsQuery (B4 연산자)', () => {
+  it('parses OR groups, tag: and type: operators', () => {
+    const parsed = parseSearchQuery('cloudflare OR workers tag:infra type:note');
+    expect(parsed.groups).toEqual([['cloudflare'], ['workers']]);
+    expect(parsed.tags).toEqual(['infra']);
+    expect(parsed.type).toBe('note');
+  });
+
+  it('keeps quoted operators as plain search terms and ignores leading OR', () => {
+    const quoted = parseSearchQuery('"tag:infra" OR "type:news"');
+    expect(quoted.groups).toEqual([['tag:infra'], ['type:news']]);
+    expect(quoted.tags).toEqual([]);
+    expect(quoted.type).toBeNull();
+
+    const leading = parseSearchQuery('OR cloudflare');
+    expect(leading.groups).toEqual([['cloudflare']]);
+  });
+
+  it('builds grouped prefix FTS queries joined with OR', () => {
+    expect(buildFtsQuery([['cloudflare'], ['workers']])).toBe(
+      '("cloudflare"*) OR ("workers"*)'
+    );
+    expect(buildFtsQuery([['cloudflare', 'd1']])).toBe('"cloudflare"* AND "d1"*');
+    expect(buildFtsQuery([])).toBeNull();
   });
 });

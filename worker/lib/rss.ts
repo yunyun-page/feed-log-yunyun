@@ -16,9 +16,21 @@ function buildItemDescription(post: PostItem): string {
   return parts.join('\n').trim();
 }
 
-export function generateRssXml(posts: PostItem[], siteOrigin: string): string {
+export interface RssOptions {
+  title?: string;
+  description?: string;
+  /** 사이트 오리진 기준 self 경로 (예: `/rss.xml?type=note` 또는 `/tags/ai/rss.xml`) */
+  selfPath?: string;
+}
+
+export function generateRssXml(posts: PostItem[], siteOrigin: string, options: RssOptions = {}): string {
   const cleanOrigin = siteOrigin.replace(/\/+$/, '');
   const nowRfc822 = new Date().toUTCString();
+  const title = options.title || 'FeedLog (@yunyun)';
+  const description =
+    options.description ||
+    '전문 분야의 분석·기술 노트(Note)와 업계 동향·새 소식(News)을 모으는 X 스타일 타임라인 아카이브';
+  const selfPath = options.selfPath || '/rss.xml';
 
   const itemsXml = posts
     .map((post) => {
@@ -42,12 +54,12 @@ export function generateRssXml(posts: PostItem[], siteOrigin: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>FeedLog (@yunyun)</title>
+    <title>${escapeXml(title)}</title>
     <link>${escapeXml(cleanOrigin)}/</link>
-    <description>전문 분야의 분석·기술 노트(Note)와 업계 동향·새 소식(News)을 모으는 X 스타일 타임라인 아카이브</description>
+    <description>${escapeXml(description)}</description>
     <language>ko</language>
     <lastBuildDate>${escapeXml(nowRfc822)}</lastBuildDate>
-    <atom:link href="${escapeXml(cleanOrigin)}/rss.xml" rel="self" type="application/rss+xml" />
+    <atom:link href="${escapeXml(`${cleanOrigin}${selfPath}`)}" rel="self" type="application/rss+xml" />
 ${itemsXml}
   </channel>
 </rss>`;

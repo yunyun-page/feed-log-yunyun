@@ -1,0 +1,166 @@
+import { Hono } from 'hono';
+import type { BootstrapData, FeedSort, PostType } from '../../shared/types.ts';
+import { buildMediaUrl, resolveLinkImageUrl } from '../../shared/media.ts';
+import type { Env } from '../env.d.ts';
+import { escapeXml } from '../lib/escape.ts';
+import { getPostById, getArchiveStats, listPosts } from '../lib/posts.ts';
+import { fetchRankedTags } from '../lib/tags.ts';
+import { getAppConfig } from './public.ts';
+
+export const seoRoutes = new Hono<{ Bindings: Env }>();
+
+function safeJsonForHtml(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function injectBootstrapHtml(html: string, data: BootstrapData): string {
+  const template = `<template id="bootstrap-data">${safeJsonForHtml(data)}</template>`;
+  if (html.includes('</body>')) return html.replace('</body>', `${template}</body>`);
+  return `${html}${template}`;
+}
+
+seoRoutes.get('/', async (c) => {
+  const assetRes = await c.env.ASSETS.fetch(new Request(new URL('/', c.req.url).toString(), c.req.raw));
+  if (!(assetRes.headers.get('content-type') ?? '').includes('text/html')) {
+    return assetRes;
+  }
+
+  const url = new URL(c.req.url);
+  const typeParam = url.searchParams.get('type');
+  const type: 'all' | PostType = typeParam === 'note' || typeParam === 'news' ? typeParam : 'all';
+  const tag = url.searchParams.get('tag') ?? undefined;
+  const q = url.searchParams.get('q') ?? undefined;
+  const sortParam = url.searchParams.get('sort');
+  const sort: FeedSort =
+    sortParam === 'views' || sortParam === 'relevance' ? sortParam : 'latest';
+
+  const config = getAppConfig(c.env, c.req.url);
+  try {
+    const [feed, tags, stats] = await Promise.all([
+      listPosts(c.env.DB, { type, tag, q, sort, limit: 20, includeStats: false }),
+      fetchRankedTags(c.env.DB),
+      getArchiveStats(c.env.DB),
+    ]);
+    const data: BootstrapData = {
+      config,
+      feed: { ...feed, stats },
+      tags,
+      stats,
+    };
+
+    if (typeof HTMLRewriter === 'undefined') {
+      const html = injectBootstrapHtml(await assetRes.text(), data);
+      return new Response(html, { status: assetRes.status, headers: assetRes.headers });
+    }
+
+    return new HTMLRewriter()
+      .on('body', {
+        element(el) {
+          el.append(
+            `<template id="bootstrap-data">${safeJsonForHtml(data)}</template>`,
+            { html: true }
+          );
+        },
+      })
+      .transform(assetRes);
+  } catch (err) {
+    console.error(err);
+    return assetRes;
+  }
+});
+
+seoRoutes.get('/p/:id', async (c) => {
+  const assetRes = await c.env.ASSETS.fetch(new Request(new URL('/', c.req.url).toString(), c.req.raw));
+  const post = await getPostById(c.env.DB, c.req.param('id'));
+  if (!post) {
+    // 소프트 404 방지: 본문은 SPA 셸을 유지하되 상태 코드는 404로 반환
+    return new Response(assetRes.body, { status: 404, headers: assetRes.headers });
+  }
+
+  const cfg = getAppConfig(c.env, c.req.url);
+  const pageTitle = post.title
+    ? `${post.title} — FeedLog`
+    : post.linkTitle
+      ? `${post.linkTitle} — FeedLog`
+      : `FeedLog (${post.type === 'note' ? 'Note' : 'News'})`;
+
+  const description = [...(post.body || post.linkDescription || '').replace(/\s+/g, ' ').trim()]
+    .slice(0, 180)
+    .join('');
+  const firstMedia = post.media[0];
+  // B5: 첨부/OG 이미지가 없으면 게시물별 동적 SVG 공유 카드(/og/:id.svg)를 사용한다.
+  const ogImage = firstMedia
+    ? buildMediaUrl(firstMedia.r2Key, firstMedia.mimeType, 'feed', cfg.mediaOrigin)
+    : resolveLinkImageUrl(post.linkImage, cfg.mediaOrigin, 'full') ||
+      `${cfg.siteOrigin}/og/${post.id}.svg`;
+  const canonicalUrl = `${cfg.siteOrigin}/p/${post.id}`;
+
+  // HTMLRewriter는 setAttribute/setInnerContent(기본 텍스트 모드) 값을 직렬화 시 이스케이프하므로
+  // 사전 이스케이프하면 이중 인코딩(& → &amp;amp;)이 발생한다. 원본 값을 그대로 전달한다.
+  const transformed = new HTMLRewriter()
+    .on('title', {
+      element(el) {
+        el.setInnerContent(pageTitle);
+      },
+    })
+    .on('meta[property="og:title"], meta[name="twitter:title"]', {
+      element(el) {
+        el.setAttribute('content', pageTitle);
+      },
+    })
+    .on('meta[property="og:description"], meta[name="description"], meta[name="twitter:description"]', {
+      element(el) {
+        el.setAttribute('content', description);
+      },
+    })
+    .on('meta[property="og:url"]', {
+      element(el) {
+        el.setAttribute('content', canonicalUrl);
+      },
+    })
+    .on('meta[property="og:image"], meta[name="twitter:image"]', {
+      element(el) {
+        el.setAttribute('content', ogImage);
+      },
+    })
+    .on('link[rel="canonical"]', {
+      element(el) {
+        el.setAttribute('href', canonicalUrl);
+      },
+    })
+    .transform(assetRes);
+
+  return transformed;
+});
+
+/** B5: 게시물별 동적 공유 카드 (1200×630 SVG) */
+seoRoutes.get('/og/:id.svg', async (c) => {
+  const post = await getPostById(c.env.DB, c.req.param('id') || '');
+  if (!post) {
+    return c.json({ error: '포스트를 찾을 수 없습니다.' }, 404);
+  }
+  const title = (post.title || post.linkTitle || post.body.split('\n')[0] || 'FeedLog').slice(0, 64);
+  const meta = post.type === 'note' ? 'NOTE' : 'NEWS';
+  const date = post.createdAt.slice(0, 10).replace(/-/g, '.');
+  const tags = post.tags.slice(0, 3).map((t) => `#${t.name}`).join('  ');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#fff8f6"/>
+  <rect x="0" y="0" width="1200" height="14" fill="#c2410c"/>
+  <text x="72" y="120" font-family="Georgia, serif" font-size="34" fill="#7c2d12" letter-spacing="4">FEEDLOG · ${meta}</text>
+  <text x="72" y="260" font-family="Georgia, 'Noto Serif KR', serif" font-size="64" font-weight="700" fill="#1d100c">${escapeXml(title.slice(0, 34))}</text>
+  <text x="72" y="350" font-family="Georgia, 'Noto Serif KR', serif" font-size="64" font-weight="700" fill="#1d100c">${escapeXml(title.slice(34))}</text>
+  <text x="72" y="470" font-family="Arial, sans-serif" font-size="30" fill="#57534e">${escapeXml(tags)}</text>
+  <text x="72" y="560" font-family="Arial, sans-serif" font-size="28" fill="#78716c">${escapeXml(date)} · @yunyun · feedlog.yunyun.page</text>
+</svg>`;
+  return new Response(svg, {
+    headers: {
+      'Content-Type': 'image/svg+xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=300, stale-while-revalidate=600',
+    },
+  });
+});

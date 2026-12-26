@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ArchiveStats, PostType } from '../../shared/types.ts';
+import { useI18n, type MessageKey } from '../i18n.tsx';
 import {
   BookmarkIcon,
   FileTextIcon,
@@ -22,31 +23,31 @@ interface LeftFloatingRailProps {
 
 const NAV_ITEMS: {
   value: FeedTab;
-  label: string;
+  labelKey: MessageKey;
   icon: (active: boolean) => ReactNode;
   count: (stats: ArchiveStats, bookmarkCount: number) => number;
 }[] = [
   {
     value: 'all',
-    label: '전체',
+    labelKey: 'nav.all',
     icon: () => <LayersIcon />,
     count: (stats) => stats.totalCount,
   },
   {
     value: 'note',
-    label: 'Note',
+    labelKey: 'nav.note',
     icon: () => <FileTextIcon />,
     count: (stats) => stats.noteCount,
   },
   {
     value: 'news',
-    label: 'News',
+    labelKey: 'nav.news',
     icon: () => <NewspaperIcon />,
     count: (stats) => stats.newsCount,
   },
   {
     value: 'bookmarks',
-    label: '저장함',
+    labelKey: 'nav.bookmarks',
     icon: (active) => <BookmarkIcon filled={active} />,
     count: (_stats, bookmarkCount) => bookmarkCount,
   },
@@ -64,6 +65,7 @@ export function LeftFloatingRail({
   isAdmin,
   onAdminAction,
 }: LeftFloatingRailProps) {
+  const { t } = useI18n();
   return (
     <aside className="left-rail-col" aria-label="피드 내비게이션">
       <div className="rail-card">
@@ -80,7 +82,7 @@ export function LeftFloatingRail({
               >
                 <span className="rail-nav-left">
                   {item.icon(isActive)}
-                  <span>{item.label}</span>
+                  <span>{t(item.labelKey)}</span>
                 </span>
                 <span className="rail-count-pill">{item.count(stats, bookmarkCount)}</span>
               </button>
@@ -91,7 +93,7 @@ export function LeftFloatingRail({
         <div className="rail-admin-section">
           <button type="button" className="rail-admin-link" onClick={onAdminAction}>
             {isAdmin ? <UnlockIcon width={13} height={13} /> : <LockIcon width={13} height={13} />}
-            <span>{isAdmin ? '어드민 로그아웃' : '어드민 로그인'}</span>
+            <span>{isAdmin ? t('header.logout') : t('header.admin')}</span>
           </button>
         </div>
       </div>

@@ -1,23 +1,27 @@
 # FeedLog (`feedlog.yunyun.page`)
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 Note(심층 노트)와 News(업계 소식)를 X 스타일 타임라인으로 쌓는 퍼블릭 지식 아카이브.
 단일 Cloudflare Worker(React 19 + Vite + Hono)로 프론트엔드와 API를 함께 배포한다.
 
 ## 핵심 기능
-- Note / News 두 가지 유형의 피드 아카이브 (타임라인 + 태그 필터)
-- 글 상세 페이지, 조회수 집계, 북마크/공유 등 클라이언트 상태
-- 어드민 작성·관리 UI (비밀번호 전용 인증, `/admin`)
-- RSS / sitemap 공개 피드
+- Note / News 두 가지 유형의 피드 아카이브 (타임라인 + 태그 필터 + 조회수/관련도 정렬)
+- 검색 연산자(`OR`, `tag:`, `type:`), 본문 하이라이트, 키보드 내비게이션(PageUp/Down, Ctrl+Home/End, `/`, `?`)
+- 글 상세 페이지, 일일 해시 기반 조회수 집계(쿠키 미사용)
+- 서버 동기화 북마크·읽음 상태(기기 쿠키), 읽음 필터
+- 라이트/다크/시스템 테마, 한국어/영어 전환
+- 어드민 작성·관리 UI (비밀번호 전용 인증, `/admin`, 마크다운 툴바, 중복 링크 경고, 실행 취소)
+- RSS(`/rss.xml`, 유형·태그·개수 필터, `/tags/:slug/rss.xml`) / sitemap / JSON·OPML 내보내기(`/export.json`, `/export.opml`)
+- 동적 OG SVG 카드(`/og/:id.svg`), OG 이미지 R2 미러링
 
 ## 스택
 
 | 영역 | 사용 기술 |
 | :--- | :--- |
-| 프론트엔드 | React 19, Vite 8, TypeScript, 자체 CSS 디자인 토큰(`src/styles`) |
-| 백엔드 | Hono (`worker/index.ts`, Cloudflare Workers) |
-| 데이터 | Cloudflare D1 (`feedlog-db`), R2 (`feedlog-media`) |
+| 프론트엔드 | React 19, Vite 8, TypeScript, TanStack Query, Zod, 자체 CSS 디자인 토큰(`src/styles`) |
+| 백엔드 | Hono (`worker/index.ts`, `worker/routes/*`, Cloudflare Workers) |
+| 데이터 | Cloudflare D1 (`feedlog-db`), R2 (`feedlog-media`), KV (`feedlog-cache`, 바인딩 `CACHE`) |
 | 배포 | Cloudflare Workers (`feedlog.yunyun.page`), GitHub Actions |
 
 ## 요구사항 및 설치
@@ -31,7 +35,7 @@ Note(심층 노트)와 News(업계 소식)를 X 스타일 타임라인으로 쌓
 | 키 | 용도 |
 | :--- | :--- |
 | `ADMIN_PASSWORD` | 어드민 로그인 비밀번호 (Worker secret) |
-| `SESSION_SECRET` | 세션·조회수 쿠키 서명 키 (Worker secret) |
+| `SESSION_SECRET` | 세션 서명 및 일일 조회수 방문자 해시 키 (Worker secret) |
 | `SITE_ORIGIN` | 공개 사이트 오리진 (예: `https://feedlog.yunyun.page`) |
 | `MEDIA_PUBLIC_ORIGIN` | 미디어 공개 오리진 (비우면 로컬 `/api/media/*` 프록시) |
 
@@ -51,10 +55,10 @@ Note(심층 노트)와 News(업계 소식)를 X 스타일 타임라인으로 쌓
 ## 구조
 
 ```
-src/                React 앱 (App.tsx, components/, hooks/, services/, styles/, utils/)
-worker/             Hono 워커 (index.ts, lib/: auth·posts·tags·rss·sitemap·validation·linkPreview·views)
-shared/             프론트·워커 공용 타입과 미디어 URL 유틸
-migrations/         D1 마이그레이션 SQL
+src/                React 앱 (App.tsx, components/, hooks/, services/, styles/, utils/, i18n.tsx)
+worker/             Hono 워커 (index.ts, middleware/security.ts, routes/{public,admin,feed,seo}.ts, lib/)
+shared/             프론트·워커 공용 타입·Zod 스키마·미디어 URL 유틸
+migrations/         D1 마이그레이션 SQL (0001_init ~ 0004_view_dedupe)
 tests/              Vitest 단위·통합 테스트
 public/             정적 자산 (_headers, robots.txt, 404.html, 아이콘)
 docs/               설계 문서와 릴리즈 런북

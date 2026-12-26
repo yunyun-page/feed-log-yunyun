@@ -1,4 +1,5 @@
 import type { LinkPreview } from '../../shared/types.ts';
+import { normalizeExternalUrl } from './urlClean.ts';
 
 const MAX_HTML_BYTES = 512 * 1024;
 const MAX_REDIRECTS = 3;
@@ -157,7 +158,7 @@ async function readLimitedText(response: Response): Promise<string> {
 }
 
 export async function fetchLinkPreview(rawUrl: string): Promise<LinkPreview> {
-  let currentUrl = validateExternalUrl(rawUrl);
+  let currentUrl = validateExternalUrl(normalizeExternalUrl(rawUrl));
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const res = await fetch(currentUrl.toString(), {

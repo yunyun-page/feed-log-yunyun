@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { buildMediaUrl } from '../../shared/media.ts';
+import { buildMediaUrl, resolveLinkImageUrl } from '../../shared/media.ts';
 import type { PostItem, PostMedia, PostType, TagSummary } from '../../shared/types.ts';
 import {
+  ApiError,
   createPost,
   deleteUploadedMedia,
   fetchLinkPreview,
@@ -121,6 +122,7 @@ export function ComposerCard({
   const [body, setBody] = useState(initialPost?.body ?? draftSnapshot?.body ?? '');
   const [notePreview, setNotePreview] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [duplicatePostId, setDuplicatePostId] = useState<string | null>(null);
   const [banner, setBanner] = useState<'draft' | 'published' | null>(null);
 
   const [linkUrl, setLinkUrl] = useState(initialPost?.linkUrl ?? draftSnapshot?.linkUrl ?? '');
@@ -310,8 +312,33 @@ export function ComposerCard({
     }
   };
 
+  const insertMarkdown = (snippet: string, selectFrom?: string, selectTo?: string) => {
+    const el = bodyRef.current;
+    const start = el?.selectionStart ?? body.length;
+    const end = el?.selectionEnd ?? body.length;
+    const selected = body.slice(start, end);
+    let insert = snippet;
+    if (selectFrom !== undefined && selectTo !== undefined && selected) {
+      insert = snippet.replace(selectFrom, selected);
+    }
+    const next = `${body.slice(0, start)}${insert}${body.slice(end)}`;
+    setBody(next);
+    if (fieldError) setFieldError(null);
+    window.requestAnimationFrame(() => {
+      const node = bodyRef.current;
+      if (!node) return;
+      const cursor = start + insert.length;
+      node.focus();
+      node.setSelectionRange(cursor, cursor);
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    await submitPost(false);
+  };
+
+  const submitPost = async (allowDuplicate: boolean) => {
     const pendingTag = tagInput.replace(/^#+/, '').trim();
     const finalTags = pendingTag && !tags.some((t) => t.toLowerCase() === pendingTag.toLowerCase())
       ? [...tags, pendingTag.slice(0, 32)]
@@ -336,6 +363,7 @@ export function ComposerCard({
         linkImage: linkImage.trim() || null,
         linkDomain: linkDomain.trim() || null,
         isPinned,
+        allowDuplicate,
         tags: finalTags,
         media: media.map((m) => ({ id: m.id, alt: m.alt })),
       };
@@ -344,6 +372,7 @@ export function ComposerCard({
         ? await updatePost(initialPost.id, payload)
         : await createPost(payload);
 
+      setDuplicatePostId(null);
       if (!isEdit) {
         setTitle('');
         setBody('');
@@ -369,6 +398,14 @@ export function ComposerCard({
         onSaved(item, isEdit);
       }
     } catch (err) {
+      // A5: 동일 링크 중복(409)은 사용자가 명시적으로 확인하면 allowDuplicate로 재저장한다.
+      if (err instanceof ApiError && err.status === 409 && !allowDuplicate) {
+        const dupId = typeof err.data.duplicatePostId === 'string' ? err.data.duplicatePostId : '';
+        setDuplicatePostId(dupId || 'unknown');
+        setFieldError(err.message);
+        onNotify(err.message);
+        return;
+      }
       onNotify(err instanceof Error ? err.message : '저장에 실패했습니다.');
     } finally {
       setSubmitting(false);
@@ -390,7 +427,10 @@ export function ComposerCard({
           type="url"
           className="glass-field"
           value={linkUrl}
-          onChange={(e) => setLinkUrl(e.target.value)}
+          onChange={(e) => {
+            setLinkUrl(e.target.value);
+            if (duplicatePostId) setDuplicatePostId(null);
+          }}
           onPaste={(e) => {
             const pasted = e.clipboardData.getData('text').trim();
             if (pasted.startsWith('http://') || pasted.startsWith('https://')) {
@@ -400,6 +440,68 @@ export function ComposerCard({
           placeholder="https://yozm.wishket.com/magazine/detail/..."
           aria-label="원문 URL"
         />
+      </div>
+    </div>
+  );
+
+  const markdownToolbar = (
+    <div className="composer-md-toolbar" role="toolbar" aria-label="마크다운 삽입">
+      <button
+        type="button"
+        className="glass-btn composer-md-btn"
+        onClick={() => insertMarkdown('\n```\n', undefined)}
+        title="코드 블록 삽입"
+      >
+        {'</>'} 코드
+      </button>
+      <button
+        type="button"
+        className="glass-btn composer-md-btn"
+        onClick={() => insertMarkdown('[텍스트](https://)', '[텍스트]')}
+        title="링크 삽입"
+      >
+        링크
+      </button>
+      <button
+        type="button"
+        className="glass-btn composer-md-btn"
+        onClick={() =>
+          insertMarkdown('\n| 열 1 | 열 2 |\n| --- | --- |\n|  |  |\n', undefined)
+        }
+        title="표 삽입"
+      >
+        표
+      </button>
+      <span className="composer-md-hint">⌘/Ctrl + Enter 발행</span>
+    </div>
+  );
+
+  const duplicateConfirmEl = duplicatePostId && (
+    <div className="composer-duplicate-box" role="alert">
+      <span>이미 같은 링크의 포스트가 있습니다. 그래도 새 포스트로 저장할까요?</span>
+      <div className="composer-duplicate-actions">
+        {duplicatePostId !== 'unknown' && (
+          <a
+            href={`/p/${encodeURIComponent(duplicatePostId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="sidebar-reset-link"
+          >
+            기존 포스트 보기
+          </a>
+        )}
+        <button
+          type="button"
+          className="glass-btn-primary composer-duplicate-confirm"
+          disabled={submitting}
+          onClick={() => {
+            setDuplicatePostId(null);
+            setFieldError(null);
+            void submitPost(true);
+          }}
+        >
+          그래도 저장
+        </button>
       </div>
     </div>
   );
@@ -417,6 +519,7 @@ export function ComposerCard({
         )
       ) : (
         <>
+          {markdownToolbar}
           <textarea
             id={`${uid}-body`}
             ref={bodyRef}
@@ -426,10 +529,16 @@ export function ComposerCard({
               setBody(e.target.value);
               if (fieldError) setFieldError(null);
             }}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
             placeholder="생각이나 아티클의 핵심 요약을 기록하세요..."
             aria-label="본문"
             aria-invalid={Boolean(fieldError)}
-            aria-describedby={fieldError ? 'composer-body-error' : undefined}
+            aria-describedby={fieldError ? `${uid}-body-error` : undefined}
           />
         </>
       )}
@@ -604,10 +713,11 @@ export function ComposerCard({
               </div>
 
               {fieldError && (
-                <div className="composer-field-error" id="composer-body-error" role="alert">
+                <div className="composer-field-error" id={`${uid}-body-error`} role="alert">
                   {fieldError}
                 </div>
               )}
+              {duplicateConfirmEl}
             </section>
 
             <button
@@ -740,6 +850,7 @@ export function ComposerCard({
         )
       ) : (
         <>
+          {markdownToolbar}
           <textarea
             id={`${uid}-body`}
             ref={bodyRef}
@@ -748,6 +859,12 @@ export function ComposerCard({
             onChange={(e) => {
               setBody(e.target.value);
               if (fieldError) setFieldError(null);
+            }}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
             }}
             onPaste={(e) => {
               const files = e.clipboardData?.files;
@@ -763,7 +880,7 @@ export function ComposerCard({
             }
             aria-label="본문"
             aria-invalid={Boolean(fieldError)}
-            aria-describedby={fieldError ? 'composer-body-error' : undefined}
+            aria-describedby={fieldError ? `${uid}-body-error` : undefined}
           />
           <div className={`composer-count-row ${isOverLimit ? 'is-over' : ''}`}>
             <span>
@@ -786,7 +903,10 @@ export function ComposerCard({
             type="url"
             className="glass-field"
             value={linkUrl}
-            onChange={(e) => setLinkUrl(e.target.value)}
+            onChange={(e) => {
+            setLinkUrl(e.target.value);
+            if (duplicatePostId) setDuplicatePostId(null);
+          }}
             onPaste={(e) => {
               const pasted = e.clipboardData.getData('text').trim();
               if (pasted.startsWith('http://') || pasted.startsWith('https://')) {
@@ -815,8 +935,15 @@ export function ComposerCard({
 
       {linkUrl.trim() && (linkTitle || linkDomain) && (
         <div className="link-preview-card link-preview-card--compact is-static">
-          {linkImage && (
-            <img src={linkImage} alt="" width={1200} height={675} className="link-preview-thumb" />
+          {resolveLinkImageUrl(linkImage, mediaOrigin, 'feed') && (
+            <img
+              src={resolveLinkImageUrl(linkImage, mediaOrigin, 'feed') ?? undefined}
+              alt=""
+              width={1200}
+              height={675}
+              className="link-preview-thumb"
+              referrerPolicy="no-referrer"
+            />
           )}
           <div className="link-preview-body">
             <div className="link-preview-head-row">
@@ -833,6 +960,7 @@ export function ComposerCard({
                   setLinkDescription('');
                   setLinkImage('');
                   setLinkDomain('');
+                  setDuplicatePostId(null);
                 }}
               >
                 제거
@@ -913,10 +1041,11 @@ export function ComposerCard({
       </div>
 
       {fieldError && (
-        <div className="composer-field-error" id="composer-body-error" role="alert">
+        <div className="composer-field-error" id={`${uid}-body-error`} role="alert">
           {fieldError}
         </div>
       )}
+      {duplicateConfirmEl}
 
       {media.length > 0 && (
         <div className="composer-media-grid">

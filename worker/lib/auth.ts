@@ -172,3 +172,66 @@ export function recordLoginFailure(ip: string): void {
 export function clearLoginFailures(ip: string): void {
   failedAttempts.delete(ip);
 }
+
+// --- 분산 레이트리밋 (KV CACHE 바인딩, 미설정 시 인메모리 폴백) ---
+const KV_RATE_PREFIX = 'login_fail:';
+
+interface RateLimitEntry {
+  count: number;
+  resetAt: number;
+}
+
+async function readKvEntry(kv: KVNamespace, key: string): Promise<RateLimitEntry | null> {
+  try {
+    return await kv.get<RateLimitEntry>(key, 'json');
+  } catch {
+    return null;
+  }
+}
+
+export async function checkLoginRateLimitDistributed(
+  ip: string,
+  kv?: KVNamespace
+): Promise<{ allowed: boolean; retryAfterSec?: number }> {
+  if (!kv) return checkLoginRateLimit(ip);
+  const entry = await readKvEntry(kv, `${KV_RATE_PREFIX}${ip}`);
+  if (!entry) return { allowed: true };
+  const now = Date.now();
+  if (now > entry.resetAt) return { allowed: true };
+  if (entry.count >= MAX_FAILED_ATTEMPTS) {
+    return { allowed: false, retryAfterSec: Math.ceil((entry.resetAt - now) / 1000) };
+  }
+  return { allowed: true };
+}
+
+export async function recordLoginFailureDistributed(ip: string, kv?: KVNamespace): Promise<void> {
+  if (!kv) {
+    recordLoginFailure(ip);
+    return;
+  }
+  const key = `${KV_RATE_PREFIX}${ip}`;
+  const now = Date.now();
+  const existing = await readKvEntry(kv, key);
+  const next: RateLimitEntry =
+    !existing || now > existing.resetAt
+      ? { count: 1, resetAt: now + LOCK_WINDOW_MS }
+      : { count: existing.count + 1, resetAt: existing.resetAt };
+  const ttlSeconds = Math.max(1, Math.ceil((next.resetAt - now) / 1000));
+  try {
+    await kv.put(key, JSON.stringify(next), { expirationTtl: ttlSeconds });
+  } catch {
+    // KV 장애 시에도 요청 흐름은 유지한다 (다음 요청에서 재시도).
+  }
+}
+
+export async function clearLoginFailuresDistributed(ip: string, kv?: KVNamespace): Promise<void> {
+  if (!kv) {
+    clearLoginFailures(ip);
+    return;
+  }
+  try {
+    await kv.delete(`${KV_RATE_PREFIX}${ip}`);
+  } catch {
+    // ignore
+  }
+}

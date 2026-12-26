@@ -11,7 +11,7 @@ interface LegalPageProps {
   onNavigate: (kind: LegalPageKind) => void;
 }
 
-const EFFECTIVE_DATE = '2026-12-18';
+const EFFECTIVE_DATE = '2026-12-27';
 
 function PrivacyContent() {
   return (
@@ -33,17 +33,24 @@ function PrivacyContent() {
           SameSite=Lax, 최대 7일)를 발급합니다. 서명된 토큰만 저장하며 로그아웃 또는 만료 시 삭제됩니다.
         </li>
         <li>
-          <strong>조회수 중복 방지 쿠키:</strong> 같은 요청자의 반복 조회를 중복 집계하지 않기 위해{' '}
-          <code>feedlog_viewed</code> 쿠키(서명된 최근 열람 게시물 ID 목록, HttpOnly, 최대 6시간)를
-          사용합니다. IP·이름 등 개인 식별 정보는 저장하지 않습니다.
+          <strong>조회수 중복 방지(일일 해시):</strong> 같은 방문자의 하루 중복 조회를 다시 집계하지
+          않기 위해 UTC 일자·IP·User-Agent를 서버 비밀키로 HMAC-SHA256 해시한 값(원본 IP·UA는
+          저장하지 않음)을 게시물 ID·일자와 함께 저장합니다. 쿠키를 발급하지 않으며 개인 식별 목적으로
+          사용하지 않습니다.
         </li>
         <li>
           <strong>조회수 카운트:</strong> 게시물별 조회 횟수(정수)만 저장되며 특정 개인과 연결되지
           않습니다.
         </li>
         <li>
-          <strong>브라우저 로컬 저장(localStorage):</strong> 테마, 저장함(북마크), 최근 검색어는 사용자의
-          브라우저에만 저장되고 서버로 전송되지 않습니다. 저장 공간 삭제 시 함께 삭제됩니다.
+          <strong>저장함 기기 쿠키:</strong> 저장함·읽음 상태를 서버와 동기화하기 위해 익명 기기 토큰{' '}
+          <code>feedlog_device</code> 쿠키(HttpOnly, SameSite=Lax, 최대 1년)를 발급합니다. 토큰과
+          게시물 ID·읽음 여부만 저장하며 이름·이메일 등 개인 정보는 수집하지 않습니다.
+        </li>
+        <li>
+          <strong>브라우저 로컬 저장(localStorage):</strong> 테마, 언어, 최근 검색어, 저장함 폴백(서버
+          동기화 전·오프라인용)은 사용자의 브라우저에만 저장되고 서버로 전송되지 않습니다. 저장 공간
+          삭제 시 함께 삭제됩니다.
         </li>
       </ul>
 
@@ -62,7 +69,8 @@ function PrivacyContent() {
       <h2>4. 보관 및 파기</h2>
       <ul>
         <li>세션 쿠키: 최대 7일 또는 로그아웃 시</li>
-        <li>조회수 중복 방지 쿠키: 최대 6시간</li>
+        <li>저장함 기기 쿠키·서버 저장함: 최대 1년 또는 쿠키 삭제 시(서버 데이터는 별도 삭제 요청 전까지 보관)</li>
+        <li>조회수 중복 방지 일일 해시: UTC 일자 단위로만 사용</li>
         <li>접속 로그: Cloudflare의 보관 정책에 따름</li>
         <li>게시물 데이터: 운영자가 삭제할 때까지</li>
       </ul>

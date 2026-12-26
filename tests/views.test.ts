@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   appendViewedId,
   buildViewedCookie,
+  buildVisitorHash,
+  getViewDay,
   MAX_VIEWED_POSTS,
   readViewedIds,
   VIEW_TTL_MS,
@@ -56,5 +58,29 @@ describe('viewed cookie (조회수 중복 방지)', () => {
     expect(https).toContain(`Max-Age=${VIEW_TTL_MS / 1000}`);
     expect(https).toContain('Secure');
     expect(buildViewedCookie('tok', 'http://localhost:5173/api/posts/x/view')).not.toContain('Secure');
+  });
+});
+
+describe('일일 솔트 방문자 해시 (C3)', () => {
+  it('returns UTC day keys', () => {
+    expect(getViewDay(Date.parse('2026-11-25T23:59:59.000Z'))).toBe('2026-11-25');
+    expect(getViewDay(Date.parse('2026-11-26T00:00:00.000Z'))).toBe('2026-11-26');
+  });
+
+  it('is deterministic per day/ip/ua and rotates with the day or secret', async () => {
+    const a = await buildVisitorHash(SECRET, '203.0.113.10', 'agent-a', '2026-11-25');
+    const b = await buildVisitorHash(SECRET, '203.0.113.10', 'agent-a', '2026-11-25');
+    expect(a).toBe(b);
+    expect(a).toHaveLength(32);
+    expect(a).not.toContain('203.0.113.10');
+    expect(a).not.toContain('agent-a');
+
+    const otherIp = await buildVisitorHash(SECRET, '203.0.113.11', 'agent-a', '2026-11-25');
+    const otherUa = await buildVisitorHash(SECRET, '203.0.113.10', 'agent-b', '2026-11-25');
+    const nextDay = await buildVisitorHash(SECRET, '203.0.113.10', 'agent-a', '2026-11-26');
+    const otherSecret = await buildVisitorHash('other-secret', '203.0.113.10', 'agent-a', '2026-11-25');
+    for (const variant of [otherIp, otherUa, nextDay, otherSecret]) {
+      expect(variant).not.toBe(a);
+    }
   });
 });

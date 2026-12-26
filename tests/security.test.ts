@@ -2,19 +2,19 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// 정적 자산(public/_headers)과 워커(index.ts)가 동일한 CSP를 적용하고,
+// 정적 자산(public/_headers)과 워커(worker/middleware/security.ts)가 동일한 CSP를 적용하고,
 // index.html 인라인 테마 스크립트 해시가 양쪽에 동기화됐는지 보장한다.
 // 어느 한쪽만 변경되면 프로덕션에서 인라인 스크립트 또는 외부 스크립트가 CSP에 걸려 조용히 깨진다.
 describe('CSP / 보안 헤더 동기화', () => {
   const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const headersFile = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
-  const workerSource = readFileSync(new URL('../worker/index.ts', import.meta.url), 'utf8');
+  const securitySource = readFileSync(new URL('../worker/middleware/security.ts', import.meta.url), 'utf8');
 
   function extractWorkerCsp(): string {
-    const start = workerSource.indexOf('const CONTENT_SECURITY_POLICY = [');
-    const end = workerSource.indexOf("].join('; ')", start);
+    const start = securitySource.indexOf('const CONTENT_SECURITY_POLICY = [');
+    const end = securitySource.indexOf("].join('; ')", start);
     if (start === -1 || end === -1) throw new Error('CONTENT_SECURITY_POLICY not found');
-    const block = workerSource.slice(start, end);
+    const block = securitySource.slice(start, end);
     const directives = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
     return directives.join('; ');
   }
@@ -53,7 +53,7 @@ describe('CSP / 보안 헤더 동기화', () => {
       'Strict-Transport-Security',
     ]) {
       expect(headersFile).toContain(header);
-      expect(workerSource).toContain(`'${header}'`);
+      expect(securitySource).toContain(`'${header}'`);
     }
     expect(headersFile).toContain('frame-ancestors \'none\'');
     expect(extractWorkerCsp()).toContain("object-src 'none'");
