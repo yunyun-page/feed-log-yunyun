@@ -61,10 +61,11 @@ npx wrangler r2 object list feedlog-media > r2-objects.json
 | `/p/없는 ID`, `/does-not-exist-xyz` | 404 |
 | `/robots.txt`, `/sitemap.xml`, `/rss.xml` | 200 |
 | `/api/health` | 200 `{ok:true}` |
-| 브라우저 콘솔 | CSP 오류 0건, 아이콘 글리프 정상 |
+| 브라우저 콘솔 | 자체 CSP 오류 0건(Cloudflare 자동 주입 스크립트 1건 제외), 아이콘 글리프 정상 |
 
 ## 6. 알려진 운영 메모
 
-- Cloudflare 존 HSTS 설정과 코드의 `Strict-Transport-Security` 값(1년)을 일치시킨다.
+- Cloudflare 존 HSTS 설정(`max_age=31536000`, `include_subdomains=true`, `preload=false`)과 코드·`public/_headers`의 `Strict-Transport-Security` 값(1년)을 일치시킨다. 존 설정이 다르면 엣지에서 덮어쓴다. (2026-12-26 존 설정 1년으로 정렬 완료)
+- Cloudflare가 HTML 응답에 자동 주입하는 `window.__CF$cv$params` + `/cdn-cgi/challenge-platform/scripts/precursor/main.js` 인라인 스크립트는 요청마다 값이 달라 CSP 해시로 허용할 수 없다. `script-src`에서 차단되는 것이 의도된 상태이며 사이트 기능에는 영향이 없다(존 전체 공통 주입).
 - `dist/feedlog_yunyun/.dev.vars`는 `vite preview`용으로 플러그인이 생성하는 파일이며, `.gitignore`·Wrangler 기본 무시 규칙으로 배포되지 않는다.
 - Workers observability 로그/트레이스는 `wrangler.jsonc`에서 활성화되어 있다. 대시보드 Uptime 알람은 별도 설정한다.
