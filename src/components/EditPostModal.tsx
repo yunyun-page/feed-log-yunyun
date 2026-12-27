@@ -1,6 +1,7 @@
 import type { PostItem, TagSummary } from '../../shared/types.ts';
 import { useEscape } from '../hooks/useEscape.ts';
 import { useModal } from '../hooks/useModal.ts';
+import type { ToastVariant } from '../hooks/useToast.ts';
 import { ComposerCard } from './ComposerCard.tsx';
 import { CloseIcon } from './Icons.tsx';
 
@@ -9,7 +10,7 @@ interface EditPostModalProps {
   existingTags: TagSummary[];
   mediaOrigin: string;
   onClose: () => void;
-  onNotify: (msg: string) => void;
+  onNotify: (msg: string, variant?: ToastVariant) => void;
   onSaved: (updated: PostItem) => void;
 }
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildFtsMatchQuery,
   buildFtsQuery,
   decodeCursor,
   encodeCursor,
@@ -34,30 +33,20 @@ describe('cursor codec', () => {
   });
 });
 
-describe('buildFtsMatchQuery', () => {
-  it('builds quoted prefix AND query from tokens', () => {
-    expect(buildFtsMatchQuery('cloudflare workers')).toBe('"cloudflare"* AND "workers"*');
-  });
-
-  it('strips FTS operators and quotes from user input', () => {
-    expect(buildFtsMatchQuery('"title" OR body*')).toBe('"title"* AND "OR"* AND "body"*');
-    expect(buildFtsMatchQuery('a(b)c^d')).toBe('"abcd"*');
-  });
-
-  it('returns null for empty or operator-only input and caps tokens at 6', () => {
-    expect(buildFtsMatchQuery('   ')).toBeNull();
-    expect(buildFtsMatchQuery('"*^()')).toBeNull();
-    const many = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].join(' ');
-    expect(buildFtsMatchQuery(many)?.split(' AND ')).toHaveLength(6);
-  });
-});
-
 describe('parseSearchQuery / buildFtsQuery (B4 연산자)', () => {
   it('parses OR groups, tag: and type: operators', () => {
     const parsed = parseSearchQuery('cloudflare OR workers tag:infra type:note');
     expect(parsed.groups).toEqual([['cloudflare'], ['workers']]);
     expect(parsed.tags).toEqual(['infra']);
     expect(parsed.type).toBe('note');
+  });
+
+  it('strips FTS special chars and caps terms at 8', () => {
+    expect(parseSearchQuery('a(b)c^d body*').groups).toEqual([['abcd', 'body']]);
+    expect(parseSearchQuery('   ').groups).toEqual([]);
+    expect(parseSearchQuery('"*^()').groups).toEqual([]);
+    const many = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].join(' ');
+    expect(parseSearchQuery(many).groups[0]).toHaveLength(8);
   });
 
   it('keeps quoted operators as plain search terms and ignores leading OR', () => {

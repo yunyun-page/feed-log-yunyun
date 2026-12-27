@@ -21,8 +21,6 @@
   --color-text-default: #261814;
   --color-text-subtle: #59413a;
   --color-text-hint: #8d7168;
-  --color-text-disabled: #a88a81;
-  --color-text-inverse: #ffffff;
 
   /* 캔버스 & 앰비언트 배경 오브 — 종이 위에 거의 숨는 낮은 명도 틴트만 남긴다 */
   --color-bg-base: #fff8f6;
@@ -38,8 +36,6 @@
   --surface-header: #ffffff;
 
   --glass-bg: var(--surface-content);
-  --glass-bg-rail: var(--surface-frame);
-  --glass-bg-strong: var(--surface-overlay);
   --glass-bg-subtle: #fff1ed;
   --glass-bg-hover: #ffe9e3;
   --glass-bg-fallback: #ffffff;
@@ -55,7 +51,6 @@
   --glass-blur: none;
   --glass-blur-heavy: none;
   --glass-shadow: none;
-  --glass-shadow-hover: none;
   --glass-shadow-modal: 0 24px 64px rgba(38, 24, 20, 0.18);
 
   /* 인풋 & 타입/태그 배지 */
@@ -74,14 +69,6 @@
   --news-badge-border: rgba(69, 95, 135, 0.3);
   --news-badge-text: #3e5980;
 
-  --hot-badge-bg: rgba(186, 26, 26, 0.08);
-  --hot-badge-border: rgba(186, 26, 26, 0.25);
-  --hot-badge-text: #ba1a1a;
-
-  --new-badge-bg: rgba(62, 124, 89, 0.1);
-  --new-badge-border: rgba(62, 124, 89, 0.26);
-  --new-badge-text: #2f6b4f;
-
   /* 버튼 */
   --glass-btn-bg: #ffffff;
   --glass-btn-border: #e1bfb5;
@@ -98,8 +85,6 @@
   /* 상태색 */
   --color-danger: #ba1a1a;
   --color-danger-bg: rgba(186, 26, 26, 0.08);
-  --color-success: #2f6b4f;
-  --color-warning: #9a6b1f;
 
   /* 딤 & 토스트 */
   --dim: rgba(29, 16, 12, 0.45);
@@ -126,7 +111,6 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
-  --radius-pill: 9999px;
   --radius-card: var(--radius-md);
   --radius-panel: var(--radius-xl);
   --radius-control: 8px;
@@ -172,8 +156,6 @@
   --color-text-default: #f7ddd6;
   --color-text-subtle: #e1bfb5;
   --color-text-hint: #a88a81;
-  --color-text-disabled: #59413a;
-  --color-text-inverse: #1d100c;
 
   --color-bg-base: #1d100c;
   --orb-1: rgba(194, 65, 12, 0.12);
@@ -188,8 +170,6 @@
   --surface-header: #170b08;
 
   --glass-bg: var(--surface-content);
-  --glass-bg-rail: var(--surface-frame);
-  --glass-bg-strong: var(--surface-overlay);
   --glass-bg-subtle: #261814;
   --glass-bg-hover: #2a1c18;
   --glass-bg-fallback: #2a1c18;
@@ -203,7 +183,6 @@
   --glass-blur: none;
   --glass-blur-heavy: none;
   --glass-shadow: none;
-  --glass-shadow-hover: none;
   --glass-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55);
 
   --glass-input-bg: #261814;
@@ -220,14 +199,6 @@
   --news-badge-border: rgba(173, 200, 245, 0.3);
   --news-badge-text: #adc8f5;
 
-  --hot-badge-bg: rgba(255, 180, 171, 0.12);
-  --hot-badge-border: rgba(255, 180, 171, 0.3);
-  --hot-badge-text: #ffb4ab;
-
-  --new-badge-bg: rgba(155, 196, 175, 0.12);
-  --new-badge-border: rgba(155, 196, 175, 0.3);
-  --new-badge-text: #9bc4af;
-
   --glass-btn-bg: #261814;
   --glass-btn-border: #59413a;
   --glass-btn-text: #f7ddd6;
@@ -240,8 +211,6 @@
 
   --color-danger: #ffb4ab;
   --color-danger-bg: rgba(255, 180, 171, 0.12);
-  --color-success: #9bc4af;
-  --color-warning: #e3b26b;
 
   --dim: rgba(10, 5, 3, 0.6);
   --toast-bg: #f7ddd6;

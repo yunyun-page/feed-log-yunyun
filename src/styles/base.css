@@ -1,20 +1,8 @@
 @import "./tokens.css";
 
-/* Stitch 목업 아이콘 규격 — Material Symbols Outlined */
-.material-symbols-outlined {
-  font-family: "Material Symbols Outlined";
-  font-weight: normal;
-  font-style: normal;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
+.ui-icon {
   display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-smoothing: antialiased;
   vertical-align: middle;
-  user-select: none;
   flex-shrink: 0;
 }
 
@@ -185,7 +173,7 @@ select {
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  box-shadow: var(--glass-highlight);
 }
 
 .glass-panel-strong {
@@ -197,36 +185,19 @@ select {
   box-shadow: var(--glass-shadow-modal), var(--glass-highlight);
 }
 
-.glass-content {
-  background-color: var(--surface-content);
-  background-image: var(--glass-sheen);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
-}
-
 .glass-card {
   background-color: var(--surface-content);
   background-image: var(--glass-sheen);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  box-shadow: var(--glass-highlight);
   border-radius: var(--radius-card);
   transition:
     transform var(--dur-base) var(--ease-out),
     box-shadow var(--dur-base) ease,
     border-color var(--dur-base) ease,
     background-color var(--dur-base) ease;
-}
-
-.glass-pill {
-  background-color: var(--glass-bg-subtle);
-  backdrop-filter: blur(14px) saturate(180%);
-  -webkit-backdrop-filter: blur(14px) saturate(180%);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--glass-highlight);
 }
 
 .glass-btn {
@@ -329,9 +300,7 @@ mark {
 @supports not (backdrop-filter: blur(1px)) {
   .glass-panel,
   .glass-panel-strong,
-  .glass-content,
   .glass-card,
-  .glass-pill,
   .glass-btn {
     background: var(--glass-bg-fallback);
   }
@@ -344,16 +313,12 @@ mark {
   }
 
   .ambient-orb,
-  .skeleton,
-  .loading-spinner {
+  .skeleton {
     animation: none !important;
   }
 
   .glass-card,
   .link-preview-card,
-  .tag-hub-item,
-  .rail-nav-btn,
-  .card-tag-pill,
   .yunyun-hub-link {
     transition: none !important;
   }
@@ -374,9 +339,7 @@ mark {
 @media (prefers-reduced-transparency: reduce) {
   .glass-panel,
   .glass-panel-strong,
-  .glass-content,
   .glass-card,
-  .glass-pill,
   .glass-btn {
     background: var(--glass-bg-fallback);
     backdrop-filter: none;
@@ -385,12 +348,6 @@ mark {
 
   .ambient-orb {
     display: none;
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 

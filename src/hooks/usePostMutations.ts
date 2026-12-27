@@ -24,7 +24,7 @@ interface Snapshot {
   bookmarks: [readonly unknown[], BookmarksResponse | undefined][];
 }
 
-function mapFeedCaches(
+export function mapFeedCaches(
   client: QueryClient,
   mapper: (post: PostItem) => PostItem | null
 ): void {
@@ -213,8 +213,11 @@ export function usePostMutations({
     }
   }
 
+  const mutatePin = pinMutation.mutate;
+  const togglePin = useCallback((post: PostItem) => mutatePin(post), [mutatePin]);
+
   return {
-    togglePin: (post: PostItem) => pinMutation.mutate(post),
+    togglePin,
     deletePost: deletePostAction,
     revertPost,
     invalidatePublic,

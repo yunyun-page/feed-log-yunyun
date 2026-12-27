@@ -3,6 +3,7 @@ import { buildMediaUrl, resolveLinkImageUrl } from '../../shared/media.ts';
 import type { PostItem, PostMedia } from '../../shared/types.ts';
 import { useI18n } from '../i18n.tsx';
 import { useEscape } from '../hooks/useEscape.ts';
+import type { Theme } from '../hooks/useTheme.ts';
 import { MarkdownBody } from './MarkdownBody.tsx';
 import {
   estimateReadingMinutes,
@@ -17,6 +18,7 @@ interface PostDetailPageProps {
   post: PostItem;
   mediaOrigin: string;
   isDark: boolean;
+  theme: Theme;
   onToggleTheme: () => void;
   isBookmarked: boolean;
   /** 라이트박스가 떠 있는 동안 Escape로 상세 페이지를 닫지 않는다 */
@@ -41,6 +43,7 @@ export function PostDetailPage({
   post,
   mediaOrigin,
   isDark,
+  theme,
   onToggleTheme,
   isBookmarked,
   suspended = false,
@@ -94,10 +97,25 @@ export function PostDetailPage({
               type="button"
               className="glass-btn icon-square-btn detail-theme-btn"
               onClick={onToggleTheme}
-              title={isDark ? '라이트 테마로 전환' : '다크 테마로 전환'}
-              aria-label={isDark ? '라이트 테마로 전환' : '다크 테마로 전환'}
+              title={
+                theme === 'light'
+                  ? '다크 테마로 전환'
+                  : theme === 'dark'
+                    ? '시스템 테마로 전환'
+                    : '라이트 테마로 전환'
+              }
+              aria-label={
+                theme === 'light'
+                  ? '다크 테마로 전환'
+                  : theme === 'dark'
+                    ? '시스템 테마로 전환'
+                    : '라이트 테마로 전환'
+              }
             >
-              <MaterialIcon name={isDark ? 'light_mode' : 'dark_mode'} size={18} />
+              <MaterialIcon
+                name={theme === 'system' ? 'brightness_auto' : isDark ? 'light_mode' : 'dark_mode'}
+                size={18}
+              />
             </button>
           </div>
         </div>

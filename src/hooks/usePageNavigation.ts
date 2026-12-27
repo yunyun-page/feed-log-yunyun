@@ -7,6 +7,7 @@ const DEFAULT_TITLE = 'FeedLog (@yunyun) — Note + News 아카이브';
 
 interface UsePageNavigationOptions {
   initial: InitialRoute;
+  initialPost?: PostItem | null;
   isAdmin: boolean;
   /** 상세를 열 때 조회수 집계·읽음 처리 등 후속 작업 */
   onDetailOpened: (post: PostItem) => void;
@@ -20,12 +21,16 @@ interface UsePageNavigationOptions {
  */
 export function usePageNavigation({
   initial,
+  initialPost = null,
   isAdmin,
   onDetailOpened,
   onToast,
   onLoginConfirmed,
 }: UsePageNavigationOptions) {
-  const [detailPost, setDetailPost] = useState<PostItem | null>(null);
+  const matchedInitialPost =
+    initial.detailId && initialPost && initialPost.id === initial.detailId ? initialPost : null;
+  const [detailPost, setDetailPost] = useState<PostItem | null>(matchedInitialPost);
+  const initialDetailTrackedRef = useRef(false);
   const [showLoginPage, setShowLoginPage] = useState(initial.openAdmin || initial.compose);
   const [showComposePage, setShowComposePage] = useState(false);
   const [legalPage, setLegalPage] = useState<LegalPageKind | null>(initial.legal);
@@ -148,11 +153,18 @@ export function usePageNavigation({
     }
   }, [onLoginConfirmed]);
 
-  // 초기 /p/:id 퍼머링크
+  // 초기 /p/:id 퍼머링크 (bootstrap 주입 시 API 재요청 없이 즉시 추적만 수행)
   useEffect(() => {
     if (!initial.detailId) return;
+    if (matchedInitialPost) {
+      if (!initialDetailTrackedRef.current) {
+        initialDetailTrackedRef.current = true;
+        onDetailOpened(matchedInitialPost);
+      }
+      return;
+    }
     void openDetailById(initial.detailId);
-  }, [initial.detailId, openDetailById]);
+  }, [initial.detailId, matchedInitialPost, onDetailOpened, openDetailById]);
 
   // 브라우저 뒤로/앞으로
   useEffect(() => {
@@ -195,12 +207,9 @@ export function usePageNavigation({
       showComposePage,
       setShowComposePage,
       legalPage,
-      setLegalPage,
       loginToComposeRef,
-      feedScrollRef,
       isPageView,
       openDetail,
-      openDetailById,
       closeDetail,
       openLoginPage,
       closeLoginPage,
@@ -218,7 +227,6 @@ export function usePageNavigation({
       legalPage,
       isPageView,
       openDetail,
-      openDetailById,
       closeDetail,
       openLoginPage,
       closeLoginPage,

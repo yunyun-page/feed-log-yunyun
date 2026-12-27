@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useId, type ReactNode } from 'react';
+import { memo, useId, type ReactNode } from 'react';
 import { buildMediaUrl, resolveLinkImageUrl } from '../../shared/media.ts';
 import type { PostItem, PostMedia } from '../../shared/types.ts';
 import { useI18n } from '../i18n.tsx';
@@ -17,11 +17,19 @@ import {
 } from './Icons.tsx';
 import { MaterialIcon } from './MaterialIcon.tsx';
 
-// react-markdown/remark-gfm은 무거운 파서라 초기 번들에서 분리한다.
-// 청크가 도착하기 전에는 본문을 평문으로 먼저 보여주고 도착 즉시 마크다운으로 교체한다.
-const MarkdownBody = lazy(() =>
-  import('./MarkdownBody.tsx').then((m) => ({ default: m.MarkdownBody }))
-);
+/** 목록 카드 전용 경량 마크다운 제거기 (초기 로드에서 165kB react-markdown 청크 분리). */
+function stripMarkdownSyntax(raw: string): string {
+  return raw
+    .replace(/```[\s\S]*?```/g, (block) => block.replace(/^```[^\n]*\n?|\n?```$/g, ''))
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/(\*\*|__)(.*?)\1/g, '$2')
+    .replace(/(\*|_)(.*?)\1/g, '$2')
+    .replace(/~~(.*?)~~/g, '$1')
+    .replace(/`([^`]+)`/g, '$1');
+}
 
 interface FeedCardProps {
   post: PostItem;
@@ -110,9 +118,14 @@ function FeedCardBase({
   const bodyId = `${uid}-body`;
   const linkTitleId = `${uid}-link-title`;
 
-  const highlightTerm = pickHighlightTerm(query);
   const isLongNote =
     post.type === 'note' && (post.body.length > 320 || post.body.split('\n').length > 6);
+  const excerptParagraphs = post.body
+    ? stripMarkdownSyntax(post.body)
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+    : [];
 
   const featuredMetaIsDomain = post.type === 'news' && Boolean(post.linkDomain || post.linkUrl);
   const featuredMeta = featuredMetaIsDomain
@@ -197,25 +210,17 @@ function FeedCardBase({
         </h2>
       )}
 
-      {post.body && (
-        <Suspense
-          fallback={
-            <div
-              id={bodyId}
-              className={`feed-card-body markdown-prose ${isLongNote ? 'is-clamped' : ''}`}
-            >
-              <HighlightedText text={post.body} query={query} />
-            </div>
-          }
+      {excerptParagraphs.length > 0 && (
+        <div
+          id={bodyId}
+          className={`feed-card-body markdown-prose ${isLongNote ? 'is-clamped' : ''}`}
         >
-          <MarkdownBody
-            id={bodyId}
-            highlight={highlightTerm}
-            className={`feed-card-body markdown-prose ${isLongNote ? 'is-clamped' : ''}`}
-          >
-            {post.body}
-          </MarkdownBody>
-        </Suspense>
+          {excerptParagraphs.map((para, idx) => (
+            <p key={idx}>
+              <HighlightedText text={para} query={query} />
+            </p>
+          ))}
+        </div>
       )}
 
       {isLongNote && (
@@ -247,7 +252,8 @@ function FeedCardBase({
               width={1200}
               height={675}
               className="link-preview-thumb"
-              loading="lazy"
+              loading={featured ? 'eager' : 'lazy'}
+              fetchPriority={featured ? 'high' : undefined}
               decoding="async"
               referrerPolicy="no-referrer"
               onLoad={(e) => e.currentTarget.classList.add('is-loaded')}
@@ -304,7 +310,8 @@ function FeedCardBase({
                 alt={m.alt || ''}
                 width={960}
                 height={600}
-                loading="lazy"
+                loading={featured && idx === 0 ? 'eager' : 'lazy'}
+                fetchPriority={featured && idx === 0 ? 'high' : undefined}
                 decoding="async"
                 onLoad={(e) => e.currentTarget.classList.add('is-loaded')}
               />

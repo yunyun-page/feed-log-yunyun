@@ -1,5 +1,4 @@
-import type { FeedSort } from '../../shared/types.ts';
-import type { FeedTab } from '../components/LeftFloatingRail.tsx';
+import type { FeedSort, FeedTab } from '../../shared/types.ts';
 
 export type LegalPageKind = 'privacy' | 'terms';
 

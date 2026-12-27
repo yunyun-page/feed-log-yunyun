@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
-import type { ArchiveStats } from '../../shared/types.ts';
+import type { ArchiveStats, FeedTab } from '../../shared/types.ts';
 import { useI18n, type MessageKey } from '../i18n.tsx';
 import { MaterialIcon } from './MaterialIcon.tsx';
-import type { FeedTab } from './LeftFloatingRail.tsx';
 
 interface FeedToolbarProps {
   activeTab: FeedTab;

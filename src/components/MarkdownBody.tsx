@@ -1,4 +1,4 @@
-import { Children, cloneElement, createElement, isValidElement, memo, type ReactElement, type ReactNode } from 'react';
+import { Children, cloneElement, createElement, isValidElement, memo, useMemo, type ReactElement, type ReactNode } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -67,15 +67,18 @@ function buildComponents(keyword: string): Components {
   } as unknown as Components;
 }
 
+const REMARK_PLUGINS = [remarkGfm];
+
 /** 피드 카드·상세·컴포저 미리보기 공용 마크다운 렌더러 (본문이 같으면 재파싱하지 않음). */
 export const MarkdownBody = memo(function MarkdownBody({ children, className, id, highlight }: MarkdownBodyProps) {
   const keyword = (highlight ?? '').trim();
+  const components = useMemo(
+    () => (keyword ? buildComponents(keyword) : baseComponents),
+    [keyword]
+  );
   return (
     <div className={className} id={id}>
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        components={keyword ? buildComponents(keyword) : baseComponents}
-      >
+      <Markdown remarkPlugins={REMARK_PLUGINS} components={components}>
         {children}
       </Markdown>
     </div>

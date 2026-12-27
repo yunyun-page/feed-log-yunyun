@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FeedSort } from '../../shared/types.ts';
 import { useI18n } from '../i18n.tsx';
 import { CloseIcon } from './Icons.tsx';
 import { MaterialIcon } from './MaterialIcon.tsx';
@@ -11,11 +10,6 @@ interface SearchHeaderProps {
   /** B1: 태그별 RSS 링크에 사용할 슬러그 */
   selectedTagSlug?: string | null;
   onClearTag: () => void;
-  /** 데스크톱에서 검색바 우측에 통합하는 정렬 컨트롤 (모바일은 툴바 정렬 사용) */
-  sort?: FeedSort;
-  onSelectSort?: (sort: FeedSort) => void;
-  /** B4: 검색어가 있을 때 관련도 정렬 노출 */
-  showRelevance?: boolean;
 }
 
 const RECENT_KEY = 'feedlog_recent_searches';
@@ -49,20 +43,11 @@ export function SearchHeader({
   selectedTagName,
   selectedTagSlug,
   onClearTag,
-  sort,
-  onSelectSort,
-  showRelevance = false,
 }: SearchHeaderProps) {
   const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const [recent, setRecent] = useState<string[]>(readRecentSearches);
   const [focused, setFocused] = useState(false);
-
-  const sortOptions: { value: FeedSort; label: string }[] = [
-    { value: 'latest', label: t('search.sort.latest') },
-    { value: 'views', label: t('search.sort.views') },
-    ...(showRelevance ? [{ value: 'relevance' as const, label: t('search.sort.relevance') }] : []),
-  ];
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -146,21 +131,6 @@ export function SearchHeader({
         >
           <MaterialIcon name="arrow_forward" size={18} />
         </button>
-        {sort && onSelectSort && (
-          <div className="search-sort-controls" role="group" aria-label={t('search.sort')}>
-            {sortOptions.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`search-sort-btn ${sort === option.value ? 'is-active' : ''}`}
-                onClick={() => onSelectSort(option.value)}
-                aria-pressed={sort === option.value}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {showRecent && (

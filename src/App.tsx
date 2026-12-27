@@ -1,14 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import type {
-  ArchiveStats,
-  BookmarksResponse,
-  FeedResponse,
-  PostItem,
-  PostMedia,
-} from '../shared/types.ts';
+import { useQueryClient } from '@tanstack/react-query';
+import type { ArchiveStats, PostItem, PostMedia } from '../shared/types.ts';
 import { AmbientBackground } from './components/AmbientBackground.tsx';
-import { DeleteConfirmModal } from './components/DeleteConfirmModal.tsx';
 import { FeedPage } from './components/FeedPage.tsx';
 import { EditIcon } from './components/Icons.tsx';
 import { GlobalHeader } from './components/GlobalHeader.tsx';
@@ -24,7 +17,7 @@ import {
   useTagsQuery,
 } from './hooks/useFeedQuery.ts';
 import { usePageNavigation } from './hooks/usePageNavigation.ts';
-import { usePostMutations } from './hooks/usePostMutations.ts';
+import { mapFeedCaches, usePostMutations } from './hooks/usePostMutations.ts';
 import { useTheme } from './hooks/useTheme.ts';
 import { useToast } from './hooks/useToast.ts';
 import { useI18n } from './i18n.tsx';
@@ -51,6 +44,9 @@ const EditPostModal = lazy(() =>
 const LegalPage = lazy(() =>
   import('./components/LegalPage.tsx').then((m) => ({ default: m.LegalPage }))
 );
+const DeleteConfirmModal = lazy(() =>
+  import('./components/DeleteConfirmModal.tsx').then((m) => ({ default: m.DeleteConfirmModal }))
+);
 
 const EMPTY_STATS: ArchiveStats = {
   totalCount: 0,
@@ -75,27 +71,22 @@ export function App() {
     showToast,
   } = useToast();
   const {
-    bookmarkedIds,
     isBookmarked,
     isRead,
     toggleBookmark,
     setRead,
     markRead,
     bookmarkCount,
-    syncVersion,
-  } = useBookmarks();
+  } = useBookmarks({ skipInitialFetch: bootstrap?.hasDevice === false });
 
   const configQuery = useConfigQuery(bootstrap);
-  const authQuery = useAuthQuery();
-  const tagsQuery = useTagsQuery(bootstrap);
+  const authQuery = useAuthQuery(bootstrap);
 
   const siteOrigin =
     configQuery.data?.siteOrigin ??
     (typeof window !== 'undefined' ? window.location.origin : 'https://feedlog.yunyun.page');
   const mediaOrigin = configQuery.data?.mediaOrigin ?? '';
   const isAdmin = Boolean(authQuery.data?.isAdmin);
-  const stats = tagsQuery.data?.stats ?? EMPTY_STATS;
-  const tags = tagsQuery.data?.tags ?? [];
 
   const [deleteTarget, setDeleteTarget] = useState<PostItem | null>(null);
   const [deletingPost, setDeletingPost] = useState(false);
@@ -115,6 +106,7 @@ export function App() {
 
   const nav = usePageNavigation({
     initial,
+    initialPost: bootstrap?.post ?? null,
     isAdmin,
     onDetailOpened: stableOnDetailOpened,
     onToast: showToast,
@@ -143,12 +135,16 @@ export function App() {
     handleLoginSuccess,
   } = nav;
 
+  const tagsQuery = useTagsQuery(bootstrap, !isPageView);
+  const stats = tagsQuery.data?.stats ?? EMPTY_STATS;
+  const tags = tagsQuery.data?.tags ?? [];
+
   const filters = useFeedFilters(initial, !isPageView);
   const isBookmarksTab = filters.activeTab === 'bookmarks';
 
   // C2: 초기 필터와 일치할 때만 서버 주입 bootstrap을 첫 페이지로 사용한다.
   const bootstrapMatches =
-    Boolean(bootstrap) &&
+    Boolean(bootstrap?.feed) &&
     initial.tab !== 'bookmarks' &&
     filters.activeTab === initial.tab &&
     filters.selectedTag === initial.tag &&
@@ -157,68 +153,26 @@ export function App() {
 
   const feedQuery = useFeedInfiniteQuery({
     key: filters.queryKey,
-    enabled: !isBookmarksTab,
+    enabled: !isBookmarksTab && !isPageView,
     bootstrap,
     useBootstrap: bootstrapMatches,
   });
 
-  const bookmarkKey = bookmarkedIds.join(',');
-  const bookmarkQuery = useBookmarksDataQuery({
-    enabled: isBookmarksTab,
-    bookmarkKey,
-    syncVersion,
-  });
+  const bookmarkQuery = useBookmarksDataQuery(isBookmarksTab);
   const bookmarkPosts = useMemo(() => bookmarkQuery.data?.items ?? [], [bookmarkQuery.data]);
-
-  const statsRefreshTimerRef = useRef<number | null>(null);
-  const scheduleStatsRefresh = useCallback(() => {
-    if (statsRefreshTimerRef.current !== null) return;
-    statsRefreshTimerRef.current = window.setTimeout(() => {
-      statsRefreshTimerRef.current = null;
-      void queryClient.invalidateQueries({ queryKey: ['tags'] });
-    }, 3000);
-  }, [queryClient]);
-
-  useEffect(() => {
-    return () => {
-      if (statsRefreshTimerRef.current !== null) {
-        window.clearTimeout(statsRefreshTimerRef.current);
-        statsRefreshTimerRef.current = null;
-      }
-    };
-  }, []);
 
   const handleTrackView = useCallback(
     (id: string) => {
       void (async () => {
         const nextViews = await recordPostView(id);
         if (nextViews === null) return;
-        queryClient.setQueriesData<InfiniteData<FeedResponse>>({ queryKey: ['feed'] }, (old) => {
-          if (!old) return old;
-          return {
-            ...old,
-            pages: old.pages.map((page) => ({
-              ...page,
-              items: page.items.map((post) =>
-                post.id === id ? { ...post, viewCount: nextViews } : post
-              ),
-            })),
-          };
-        });
-        queryClient.setQueriesData<BookmarksResponse>({ queryKey: ['bookmarks'] }, (old) => {
-          if (!old) return old;
-          return {
-            ...old,
-            items: old.items.map((post) =>
-              post.id === id ? { ...post, viewCount: nextViews } : post
-            ),
-          };
-        });
+        mapFeedCaches(queryClient, (post) =>
+          post.id === id ? { ...post, viewCount: nextViews } : post
+        );
         setDetailPost((prev) => (prev && prev.id === id ? { ...prev, viewCount: nextViews } : prev));
-        scheduleStatsRefresh();
       })();
     },
-    [queryClient, scheduleStatsRefresh, setDetailPost]
+    [queryClient, setDetailPost]
   );
 
   const handleDetailOpened = useCallback(
@@ -230,6 +184,19 @@ export function App() {
   );
   onDetailOpenedRef.current = handleDetailOpened;
 
+  const handleMutationPostUpdated = useCallback(
+    (post: PostItem) => {
+      setDetailPost((prev) => (prev && prev.id === post.id ? post : prev));
+    },
+    [setDetailPost]
+  );
+  const handleMutationPostDeleted = useCallback(
+    (id: string) => {
+      setDetailPost((prev) => (prev && prev.id === id ? null : prev));
+    },
+    [setDetailPost]
+  );
+
   const {
     togglePin,
     deletePost: deletePostMutation,
@@ -237,19 +204,17 @@ export function App() {
     invalidatePublic,
   } = usePostMutations({
     showToast,
-    onPostUpdated: (post) => {
-      setDetailPost((prev) => (prev && prev.id === post.id ? post : prev));
-    },
-    onPostDeleted: (id) => {
-      setDetailPost((prev) => (prev && prev.id === id ? null : prev));
-    },
+    onPostUpdated: handleMutationPostUpdated,
+    onPostDeleted: handleMutationPostDeleted,
   });
 
-  // 초기 /admin/compose 처리 (인증 확인 후)
+  // 초기 /admin/compose 처리 (인증 확인 후 1회만 실행 — 피드 복귀 시 재오픈 방지)
+  const initialComposeHandledRef = useRef(false);
   useEffect(() => {
-    if (!authQuery.isSuccess) return;
+    if (!authQuery.isSuccess || initialComposeHandledRef.current) return;
+    initialComposeHandledRef.current = true;
     if (isAdmin) {
-      if (initial.compose && !showComposePage) {
+      if (initial.compose) {
         loginToComposeRef.current = false;
         setShowComposePage(true);
       }
@@ -261,17 +226,17 @@ export function App() {
     authQuery.isSuccess,
     isAdmin,
     initial.compose,
-    showComposePage,
     loginToComposeRef,
     setShowComposePage,
     setShowLoginPage,
   ]);
 
+  const setSelectedTag = filters.setSelectedTag;
   const handleSelectTagFromDetail = useCallback(
     (slug: string) => {
-      filters.setSelectedTag(slug);
+      setSelectedTag(slug);
     },
-    [filters]
+    [setSelectedTag]
   );
 
   const handleOpenMedia = useCallback(
@@ -294,7 +259,7 @@ export function App() {
     showToast(t('toast.login'), 'success');
   }, [handleLoginSuccess, showToast, t]);
 
-  const handleAdminAction = async () => {
+  const handleAdminAction = useCallback(async () => {
     if (isAdmin) {
       try {
         await logoutAdmin();
@@ -307,7 +272,7 @@ export function App() {
     } else {
       openLoginPage(false);
     }
-  };
+  }, [isAdmin, openLoginPage, queryClient, setEditingPost, showToast, t]);
 
   const handleShare = useCallback(
     async (post: PostItem) => {
@@ -381,7 +346,7 @@ export function App() {
 
   const displayedPosts = useMemo(() => {
     if (isBookmarksTab) {
-      const items = bookmarkPosts.filter((post) => bookmarkedIds.includes(post.id));
+      const items = bookmarkPosts.filter((post) => isBookmarked(post.id));
       const filtered = items.filter((post) => {
         if (filters.readFilter === 'all') return true;
         const read = isRead(post.id);
@@ -398,7 +363,7 @@ export function App() {
   }, [
     isBookmarksTab,
     bookmarkPosts,
-    bookmarkedIds,
+    isBookmarked,
     filters.readFilter,
     filters.sort,
     isRead,
@@ -423,36 +388,23 @@ export function App() {
       ? stats.totalCount
       : displayedPosts.length;
 
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, refetch: refetchFeed } = feedQuery;
+  const { refetch: refetchBookmarks } = bookmarkQuery;
+
   const handleLoadMore = useCallback(() => {
-    if (feedQuery.hasNextPage && !feedQuery.isFetchingNextPage) {
-      void feedQuery.fetchNextPage();
+    if (hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
     }
-  }, [feedQuery]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const handleRetry = useCallback(() => {
-    if (isBookmarksTab) void bookmarkQuery.refetch();
-    else void feedQuery.refetch();
-  }, [isBookmarksTab, bookmarkQuery, feedQuery]);
+    if (isBookmarksTab) void refetchBookmarks();
+    else void refetchFeed();
+  }, [isBookmarksTab, refetchBookmarks, refetchFeed]);
 
   const applyUpdatedPost = useCallback(
     (updated: PostItem) => {
-      queryClient.setQueriesData<InfiniteData<FeedResponse>>({ queryKey: ['feed'] }, (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          pages: old.pages.map((page) => ({
-            ...page,
-            items: page.items.map((post) => (post.id === updated.id ? updated : post)),
-          })),
-        };
-      });
-      queryClient.setQueriesData<BookmarksResponse>({ queryKey: ['bookmarks'] }, (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          items: old.items.map((post) => (post.id === updated.id ? updated : post)),
-        };
-      });
+      mapFeedCaches(queryClient, (post) => (post.id === updated.id ? updated : post));
       setDetailPost((prev) => (prev && prev.id === updated.id ? updated : prev));
     },
     [queryClient, setDetailPost]
@@ -479,7 +431,7 @@ export function App() {
           theme={theme}
           onToggleTheme={toggleTheme}
           isAdmin={isAdmin}
-          onAdminAction={() => void handleAdminAction()}
+          onAdminAction={handleAdminAction}
           onResetAll={handleResetAll}
           onCompose={openComposePage}
         />
@@ -571,6 +523,7 @@ export function App() {
           <LegalPage
             kind={legalPage}
             isDark={isDark}
+            theme={theme}
             onToggleTheme={toggleTheme}
             onClose={closeLegalPage}
             onNavigate={openLegalPage}
@@ -584,6 +537,7 @@ export function App() {
             post={detailPost}
             mediaOrigin={mediaOrigin}
             isDark={isDark}
+            theme={theme}
             onToggleTheme={toggleTheme}
             isBookmarked={isBookmarked(detailPost.id)}
             suspended={Boolean(lightboxState)}
@@ -603,6 +557,7 @@ export function App() {
         <Suspense fallback={<PageLoading />}>
           <AdminLoginPage
             isDark={isDark}
+            theme={theme}
             onToggleTheme={toggleTheme}
             onSuccess={handleLoginSuccessWithToast}
             onClose={closeLoginPage}
@@ -663,11 +618,13 @@ export function App() {
       )}
 
       {deleteTarget && (
-        <DeleteConfirmModal
-          deleting={deletingPost}
-          onClose={() => setDeleteTarget(null)}
-          onConfirm={() => void confirmDeletePost()}
-        />
+        <Suspense fallback={null}>
+          <DeleteConfirmModal
+            deleting={deletingPost}
+            onClose={() => setDeleteTarget(null)}
+            onConfirm={() => void confirmDeletePost()}
+          />
+        </Suspense>
       )}
 
       {lightboxState && (

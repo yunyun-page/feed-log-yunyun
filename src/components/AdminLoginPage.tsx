@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useEscape } from '../hooks/useEscape.ts';
+import type { Theme } from '../hooks/useTheme.ts';
 import { loginAdmin } from '../services/api.ts';
 import { FeedLogLogo } from './FeedLogLogo.tsx';
 import { MaterialIcon } from './MaterialIcon.tsx';
 
 interface AdminLoginPageProps {
   isDark: boolean;
+  theme: Theme;
   onToggleTheme: () => void;
   onSuccess: () => void;
   onClose: () => void;
@@ -16,7 +18,7 @@ interface AdminLoginPageProps {
  * 미니멀 상단 바(돌아가기 · 테마) + 중앙 카드.
  * 백엔드 인증은 비밀번호 전용이라 이메일 입력은 제공하지 않는다.
  */
-export function AdminLoginPage({ isDark, onToggleTheme, onSuccess, onClose }: AdminLoginPageProps) {
+export function AdminLoginPage({ isDark, theme, onToggleTheme, onSuccess, onClose }: AdminLoginPageProps) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,10 +54,25 @@ export function AdminLoginPage({ isDark, onToggleTheme, onSuccess, onClose }: Ad
             type="button"
             className="glass-btn icon-square-btn"
             onClick={onToggleTheme}
-            title={isDark ? '라이트 테마로 전환' : '다크 테마로 전환'}
-            aria-label={isDark ? '라이트 테마로 전환' : '다크 테마로 전환'}
+            title={
+              theme === 'light'
+                ? '다크 테마로 전환'
+                : theme === 'dark'
+                  ? '시스템 테마로 전환'
+                  : '라이트 테마로 전환'
+            }
+            aria-label={
+              theme === 'light'
+                ? '다크 테마로 전환'
+                : theme === 'dark'
+                  ? '시스템 테마로 전환'
+                  : '라이트 테마로 전환'
+            }
           >
-            <MaterialIcon name={isDark ? 'light_mode' : 'dark_mode'} size={18} />
+            <MaterialIcon
+              name={theme === 'system' ? 'brightness_auto' : isDark ? 'light_mode' : 'dark_mode'}
+              size={18}
+            />
           </button>
         </div>
       </header>

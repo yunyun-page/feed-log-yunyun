@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { buildMediaUrl, resolveLinkImageUrl } from '../../shared/media.ts';
 import type { PostItem, PostMedia, PostType, TagSummary } from '../../shared/types.ts';
+import type { ToastVariant } from '../hooks/useToast.ts';
 import {
   ApiError,
   createPost,
-  deleteUploadedMedia,
   fetchLinkPreview,
   updatePost,
   uploadMediaFile,
@@ -28,7 +28,7 @@ interface ComposerCardProps {
   initialPost?: PostItem | null;
   onSaved: (item: PostItem, isEdit: boolean) => void;
   onCancel?: () => void;
-  onNotify: (msg: string) => void;
+  onNotify: (msg: string, variant?: ToastVariant) => void;
   /**
    * compose-page: Stitch Admin Compose 전용 페이지(/admin/compose) 레이아웃.
    * inline(기본): 피드 인라인/수정 모달 공용 폼.
@@ -265,15 +265,8 @@ export function ComposerCard({
     void handleUploadFiles(retryList);
   };
 
-  const handleRemoveMedia = async (item: PostMedia) => {
+  const handleRemoveMedia = (item: PostMedia) => {
     setMedia((prev) => prev.filter((m) => m.id !== item.id));
-    if (!isEdit) {
-      try {
-        await deleteUploadedMedia(item.id);
-      } catch {
-        // ignore cleanup error
-      }
-    }
   };
 
   const selectType = (next: PostType) => {
@@ -298,10 +291,10 @@ export function ComposerCard({
           isPinned,
         } satisfies ComposerDraft)
       );
+      setBanner('draft');
     } catch {
-      // 저장 실패(용량 초과 등)에도 배너 피드백은 보여준다
+      onNotify('임시저장에 실패했습니다. 브라우저 저장 공간을 확인해 주세요.', 'error');
     }
-    setBanner('draft');
   };
 
   const clearDraft = () => {
@@ -312,15 +305,12 @@ export function ComposerCard({
     }
   };
 
-  const insertMarkdown = (snippet: string, selectFrom?: string, selectTo?: string) => {
+  const insertMarkdown = (snippet: string, placeholder?: string) => {
     const el = bodyRef.current;
     const start = el?.selectionStart ?? body.length;
     const end = el?.selectionEnd ?? body.length;
     const selected = body.slice(start, end);
-    let insert = snippet;
-    if (selectFrom !== undefined && selectTo !== undefined && selected) {
-      insert = snippet.replace(selectFrom, selected);
-    }
+    const insert = placeholder && selected ? snippet.replace(placeholder, selected) : snippet;
     const next = `${body.slice(0, start)}${insert}${body.slice(end)}`;
     setBody(next);
     if (fieldError) setFieldError(null);
@@ -346,7 +336,7 @@ export function ComposerCard({
 
     if (!body.trim() && !linkUrl.trim()) {
       setFieldError('본문 또는 링크 URL을 입력해 주세요.');
-      onNotify('본문 또는 링크 URL을 입력해 주세요.');
+      onNotify('본문 또는 링크 URL을 입력해 주세요.', 'error');
       return;
     }
     setFieldError(null);
@@ -403,10 +393,10 @@ export function ComposerCard({
         const dupId = typeof err.data.duplicatePostId === 'string' ? err.data.duplicatePostId : '';
         setDuplicatePostId(dupId || 'unknown');
         setFieldError(err.message);
-        onNotify(err.message);
+        onNotify(err.message, 'error');
         return;
       }
-      onNotify(err instanceof Error ? err.message : '저장에 실패했습니다.');
+      onNotify(err instanceof Error ? err.message : '저장에 실패했습니다.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -449,7 +439,7 @@ export function ComposerCard({
       <button
         type="button"
         className="glass-btn composer-md-btn"
-        onClick={() => insertMarkdown('\n```\n', undefined)}
+        onClick={() => insertMarkdown('\n```text\n코드\n```\n', '코드')}
         title="코드 블록 삽입"
       >
         {'</>'} 코드
@@ -457,7 +447,7 @@ export function ComposerCard({
       <button
         type="button"
         className="glass-btn composer-md-btn"
-        onClick={() => insertMarkdown('[텍스트](https://)', '[텍스트]')}
+        onClick={() => insertMarkdown('[텍스트](https://)', '텍스트')}
         title="링크 삽입"
       >
         링크
@@ -466,7 +456,7 @@ export function ComposerCard({
         type="button"
         className="glass-btn composer-md-btn"
         onClick={() =>
-          insertMarkdown('\n| 열 1 | 열 2 |\n| --- | --- |\n|  |  |\n', undefined)
+          insertMarkdown('\n| 열 1 | 열 2 |\n| --- | --- |\n| 내용 |  |\n', '내용')
         }
         title="표 삽입"
       >
@@ -744,8 +734,7 @@ export function ComposerCard({
 
   return (
     <form
-      id={isEdit ? undefined : 'composer'}
-      className={isEdit ? 'composer-edit-form' : 'glass-panel composer-card'}
+      className="composer-edit-form"
       onSubmit={handleSubmit}
       onDragEnter={(e) => {
         e.preventDefault();
@@ -1148,7 +1137,7 @@ export function ComposerCard({
             className="glass-btn-primary"
             disabled={submitting || uploadingMedia}
           >
-            {submitting ? '게시 중...' : isEdit ? '수정 저장' : '피드 게시'}
+            {submitting ? '저장 중...' : '수정 저장'}
           </button>
         </div>
       </div>

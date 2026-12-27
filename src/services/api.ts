@@ -79,16 +79,6 @@ export function fetchPostDetail(id: string): Promise<{ item: PostItem }> {
   return requestJson<{ item: PostItem }>(`/api/posts/${encodeURIComponent(id)}`);
 }
 
-/** A4: 북마크 저장함 등 여러 상세를 단일 요청으로 가져온다. */
-export function fetchPostsBatch(ids: string[]): Promise<{ items: PostItem[] }> {
-  if (ids.length === 0) return Promise.resolve({ items: [] });
-  return requestJson<{ items: PostItem[] }>('/api/posts/batch', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
-  });
-}
-
 export function fetchTags(): Promise<TagsResponse> {
   return requestJson<TagsResponse>('/api/tags');
 }
@@ -142,7 +132,6 @@ export async function recordPostView(id: string): Promise<number | null> {
     if (window.sessionStorage.getItem(key)) {
       return null;
     }
-    window.sessionStorage.setItem(key, '1');
   } catch {
     // ignore storage errors
   }
@@ -151,6 +140,11 @@ export async function recordPostView(id: string): Promise<number | null> {
     const res = await requestJson<{ viewCount: number }>(`/api/posts/${encodeURIComponent(id)}/view`, {
       method: 'POST',
     });
+    try {
+      window.sessionStorage.setItem(key, '1');
+    } catch {
+      // ignore storage errors
+    }
     return res.viewCount;
   } catch {
     return null;

@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import { useEscape } from '../hooks/useEscape.ts';
+import type { Theme } from '../hooks/useTheme.ts';
 import type { LegalPageKind } from '../utils/router.ts';
 import { MaterialIcon } from './MaterialIcon.tsx';
 
 interface LegalPageProps {
   kind: LegalPageKind;
   isDark: boolean;
+  theme: Theme;
   onToggleTheme: () => void;
   onClose: () => void;
   onNavigate: (kind: LegalPageKind) => void;
@@ -130,7 +132,7 @@ function TermsContent() {
 }
 
 /** /privacy · /terms 법적 고지 전용 페이지 (상세 페이지와 같은 전체 화면 레이아웃). */
-export function LegalPage({ kind, isDark, onToggleTheme, onClose, onNavigate }: LegalPageProps) {
+export function LegalPage({ kind, isDark, theme, onToggleTheme, onClose, onNavigate }: LegalPageProps) {
   const isPrivacy = kind === 'privacy';
   useEscape(true, onClose);
 
@@ -159,10 +161,25 @@ export function LegalPage({ kind, isDark, onToggleTheme, onClose, onNavigate }: 
               type="button"
               className="glass-btn icon-square-btn detail-theme-btn"
               onClick={onToggleTheme}
-              title={isDark ? '라이트 테마로 전환' : '다크 테마로 전환'}
-              aria-label={isDark ? '라이트 테마로 전환' : '다크 테마로 전환'}
+              title={
+                theme === 'light'
+                  ? '다크 테마로 전환'
+                  : theme === 'dark'
+                    ? '시스템 테마로 전환'
+                    : '라이트 테마로 전환'
+              }
+              aria-label={
+                theme === 'light'
+                  ? '다크 테마로 전환'
+                  : theme === 'dark'
+                    ? '시스템 테마로 전환'
+                    : '라이트 테마로 전환'
+              }
             >
-              <MaterialIcon name={isDark ? 'light_mode' : 'dark_mode'} size={18} />
+              <MaterialIcon
+                name={theme === 'system' ? 'brightness_auto' : isDark ? 'light_mode' : 'dark_mode'}
+                size={18}
+              />
             </button>
           </div>
         </div>

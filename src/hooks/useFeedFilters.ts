@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { FeedSort, PostType } from '../../shared/types.ts';
-import type { FeedTab } from '../components/LeftFloatingRail.tsx';
+import type { FeedSort, FeedTab, PostType } from '../../shared/types.ts';
 import { buildFeedSearchParams, type InitialRoute } from '../utils/router.ts';
 
 export type BookmarkReadFilter = 'all' | 'unread' | 'read';

@@ -26,23 +26,27 @@ export function useConfigQuery(bootstrap: BootstrapData | null) {
     queryFn: fetchConfig,
     staleTime: 5 * 60_000,
     initialData: bootstrap?.config,
+    initialDataUpdatedAt: bootstrap?.config ? Date.now() : undefined,
   });
 }
 
-export function useAuthQuery() {
+export function useAuthQuery(bootstrap: BootstrapData | null) {
   return useQuery({
     queryKey: ['auth', 'me'],
     queryFn: fetchAuthMe,
     staleTime: 60_000,
     retry: false,
+    initialData: bootstrap?.auth,
+    initialDataUpdatedAt: bootstrap?.auth ? Date.now() : undefined,
   });
 }
 
-export function useTagsQuery(bootstrap: BootstrapData | null) {
+export function useTagsQuery(bootstrap: BootstrapData | null, enabled = true) {
   const hasBootstrap = Boolean(bootstrap?.tags && bootstrap?.stats);
   return useQuery({
     queryKey: ['tags'],
     queryFn: fetchTags,
+    enabled,
     staleTime: 30_000,
     initialData:
       bootstrap?.tags && bootstrap?.stats
@@ -95,16 +99,12 @@ export function useFeedInfiniteQuery(params: {
   });
 }
 
-/** B2: 서버 저장함(기기 토큰 쿠키) — 저장된 포스트를 한 번의 요청으로 가져온다(N+1 제거). */
-export function useBookmarksDataQuery(params: {
-  enabled: boolean;
-  bookmarkKey: string;
-  syncVersion: number;
-}) {
+/** B2: 서버 저장함(기기 토큰 쿠키) — 저장된 포스트를 단일 쿼리 키로 관리한다. */
+export function useBookmarksDataQuery(enabled: boolean) {
   return useQuery({
-    queryKey: ['bookmarks', params.bookmarkKey, params.syncVersion],
+    queryKey: ['bookmarks'],
     queryFn: fetchBookmarks,
-    enabled: params.enabled,
+    enabled,
     staleTime: 10_000,
     placeholderData: keepPreviousData,
   });

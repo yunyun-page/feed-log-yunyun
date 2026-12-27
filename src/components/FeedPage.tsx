@@ -178,9 +178,6 @@ export function FeedPage({
               selectedTagName={selectedTagName}
               selectedTagSlug={selectedTag}
               onClearTag={clearTag}
-              sort={sort}
-              onSelectSort={setSort}
-              showRelevance={showRelevance}
             />
             <div className="feed-sort-controls" role="group" aria-label={t('search.sort')}>
               <button

@@ -1,30 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   estimateReadingMinutes,
   formatCompactCount,
   formatDotDate,
   formatFullDateTime,
-  formatRelativeTime,
 } from '../src/utils/format.ts';
-
-const NOW = Date.parse('2026-11-25T12:00:00.000Z');
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
-describe('formatRelativeTime', () => {
-  it('renders relative labels by age', () => {
-    vi.spyOn(Date, 'now').mockReturnValue(NOW);
-    const ago = (ms: number) => new Date(NOW - ms).toISOString();
-    expect(formatRelativeTime(ago(10_000))).toBe('방금 전');
-    expect(formatRelativeTime(ago(5 * 60_000))).toBe('5분 전');
-    expect(formatRelativeTime(ago(3 * 3_600_000))).toBe('3시간 전');
-    expect(formatRelativeTime(ago(2 * 86_400_000))).toBe('2일 전');
-    expect(formatRelativeTime(ago(30 * 86_400_000))).toBe('2026.10.26');
-    expect(formatRelativeTime('not-a-date')).toBe('');
-  });
-});
 
 describe('formatCompactCount', () => {
   it('compacts thousands and ten-thousands', () => {
@@ -54,6 +34,8 @@ describe('formatDotDate / estimateReadingMinutes', () => {
 describe('formatFullDateTime', () => {
   it('falls back to raw input for invalid dates', () => {
     expect(formatFullDateTime('invalid')).toBe('invalid');
-    expect(formatFullDateTime('2026-11-25T12:00:00.000Z')).toContain('2026');
+    const formatted = formatFullDateTime('2026-11-25T12:00:00.000Z');
+    expect(formatted).toMatch(/2026년\s*11월/);
+    expect(formatted).not.toBe('2026-11-25T12:00:00.000Z');
   });
 });

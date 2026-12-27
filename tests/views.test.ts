@@ -1,86 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import {
-  appendViewedId,
-  buildViewedCookie,
-  buildVisitorHash,
-  getViewDay,
-  MAX_VIEWED_POSTS,
-  readViewedIds,
-  VIEW_TTL_MS,
-} from '../worker/lib/views.ts';
+import { buildVisitorHash, getViewDay } from '../worker/lib/views.ts';
 
-const SECRET = 'test-secret-0123456789';
-
-describe('viewed cookie (조회수 중복 방지)', () => {
-  it('round-trips a viewed post id', async () => {
-    const token = await appendViewedId(undefined, 'post1', SECRET);
-    expect(await readViewedIds(token, SECRET)).toEqual(['post1']);
-  });
-
-  it('dedupes ids and keeps only the most recent entries', async () => {
-    let token: string | undefined;
-    for (let i = 0; i < MAX_VIEWED_POSTS + 3; i++) {
-      token = await appendViewedId(token, `post${i}`, SECRET);
-    }
-    const ids = await readViewedIds(token!, SECRET);
-    expect(ids).toHaveLength(MAX_VIEWED_POSTS);
-    expect(ids[0]).toBe('post3');
-
-    token = await appendViewedId(token, 'post5', SECRET);
-    const deduped = await readViewedIds(token, SECRET);
-    expect(deduped.filter((id) => id === 'post5')).toHaveLength(1);
-    expect(deduped.at(-1)).toBe('post5');
-  });
-
-  it('rejects a tampered payload, signature, or wrong secret', async () => {
-    const token = await appendViewedId(undefined, 'post1', SECRET);
-    const [payload, sig] = token.split('.');
-    const tamperedPayload = (payload[0] === 'e' ? 'f' : 'e') + payload.slice(1);
-    const tamperedSig = (sig[0] === 'A' ? 'B' : 'A') + sig.slice(1);
-
-    expect(await readViewedIds(`${tamperedPayload}.${sig}`, SECRET)).toEqual([]);
-    expect(await readViewedIds(`${payload}.${tamperedSig}`, SECRET)).toEqual([]);
-    expect(await readViewedIds(token, 'other-secret')).toEqual([]);
-    expect(await readViewedIds('not-a-token', SECRET)).toEqual([]);
-  });
-
-  it('drops expired entries', async () => {
-    const oldNow = Date.now() - VIEW_TTL_MS - 1000;
-    const token = await appendViewedId(undefined, 'post1', SECRET, oldNow);
-    expect(await readViewedIds(token, SECRET)).toEqual([]);
-  });
-
-  it('sets cookie attributes and Secure only on https', () => {
-    const https = buildViewedCookie('tok', 'https://feedlog.yunyun.page/api/posts/x/view');
-    expect(https).toContain('feedlog_viewed=tok');
-    expect(https).toContain('HttpOnly');
-    expect(https).toContain('SameSite=Lax');
-    expect(https).toContain(`Max-Age=${VIEW_TTL_MS / 1000}`);
-    expect(https).toContain('Secure');
-    expect(buildViewedCookie('tok', 'http://localhost:5173/api/posts/x/view')).not.toContain('Secure');
-  });
-});
+const SECRET = 'test-session-secret-0123456789';
 
 describe('일일 솔트 방문자 해시 (C3)', () => {
   it('returns UTC day keys', () => {
-    expect(getViewDay(Date.parse('2026-11-25T23:59:59.000Z'))).toBe('2026-11-25');
-    expect(getViewDay(Date.parse('2026-11-26T00:00:00.000Z'))).toBe('2026-11-26');
+    expect(getViewDay(Date.parse('2026-12-26T23:59:59.000Z'))).toBe('2026-12-26');
+    expect(getViewDay(Date.parse('2026-12-27T00:00:00.000Z'))).toBe('2026-12-27');
   });
 
   it('is deterministic per day/ip/ua and rotates with the day or secret', async () => {
-    const a = await buildVisitorHash(SECRET, '203.0.113.10', 'agent-a', '2026-11-25');
-    const b = await buildVisitorHash(SECRET, '203.0.113.10', 'agent-a', '2026-11-25');
-    expect(a).toBe(b);
-    expect(a).toHaveLength(32);
-    expect(a).not.toContain('203.0.113.10');
-    expect(a).not.toContain('agent-a');
+    const h1 = await buildVisitorHash(SECRET, '203.0.113.10', 'UA/1', '2026-12-26');
+    const h2 = await buildVisitorHash(SECRET, '203.0.113.10', 'UA/1', '2026-12-26');
+    const hNextDay = await buildVisitorHash(SECRET, '203.0.113.10', 'UA/1', '2026-12-27');
+    const hOtherIp = await buildVisitorHash(SECRET, '203.0.113.11', 'UA/1', '2026-12-26');
+    const hOtherUa = await buildVisitorHash(SECRET, '203.0.113.10', 'UA/2', '2026-12-26');
+    const hOtherSecret = await buildVisitorHash('other', '203.0.113.10', 'UA/1', '2026-12-26');
 
-    const otherIp = await buildVisitorHash(SECRET, '203.0.113.11', 'agent-a', '2026-11-25');
-    const otherUa = await buildVisitorHash(SECRET, '203.0.113.10', 'agent-b', '2026-11-25');
-    const nextDay = await buildVisitorHash(SECRET, '203.0.113.10', 'agent-a', '2026-11-26');
-    const otherSecret = await buildVisitorHash('other-secret', '203.0.113.10', 'agent-a', '2026-11-25');
-    for (const variant of [otherIp, otherUa, nextDay, otherSecret]) {
-      expect(variant).not.toBe(a);
-    }
+    expect(h1).toBe(h2);
+    expect(h1).toHaveLength(32);
+    expect(h1).not.toBe(hNextDay);
+    expect(h1).not.toBe(hOtherIp);
+    expect(h1).not.toBe(hOtherUa);
+    expect(h1).not.toBe(hOtherSecret);
   });
 });

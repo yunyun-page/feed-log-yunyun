@@ -122,18 +122,6 @@ function sanitizeFtsToken(token: string): string {
   return token.replace(/["'*^()]/g, '').trim();
 }
 
-/** 레거시 단일 그룹 FTS 쿼리 빌더 (기존 호출자·테스트 호환). */
-export function buildFtsMatchQuery(raw: string): string | null {
-  const tokens = raw
-    .trim()
-    .split(/\s+/)
-    .map(sanitizeFtsToken)
-    .filter((t) => t.length >= 1)
-    .slice(0, 6);
-  if (tokens.length === 0) return null;
-  return tokens.map((t) => `"${t}"*`).join(' AND ');
-}
-
 export interface ParsedSearchQuery {
   /** OR로 묶인 AND 토큰 그룹 */
   groups: string[][];

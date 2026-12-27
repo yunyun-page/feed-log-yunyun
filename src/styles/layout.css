@@ -542,11 +542,6 @@
   background-color: var(--glass-bg-hover);
 }
 
-.search-recent-empty {
-  padding: 10px var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--color-text-hint);
-}
 
 .active-filter-row {
   display: flex;
@@ -573,14 +568,6 @@
 /* ==========================================================================
    어드민 컴포저
    ========================================================================== */
-.composer-card {
-  position: relative;
-  border-radius: var(--radius-panel);
-  padding: var(--space-4) 18px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
 
 .composer-edit-form {
   position: relative;
@@ -1575,56 +1562,6 @@
 /* ==========================================================================
    카드 태그 + 액션 푸터
    ========================================================================== */
-.card-tags-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-
-.card-tag-pill {
-  min-height: 44px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--glass-border);
-  background-color: var(--glass-bg-subtle);
-  color: var(--color-text-default);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  transition:
-    background-color var(--dur-fast) ease,
-    border-color var(--dur-fast) ease,
-    color var(--dur-fast) ease;
-}
-
-.card-tag-pill:hover,
-.card-tag-pill.is-active {
-  background-color: var(--glass-badge-bg);
-  border-color: var(--brand-primary);
-  color: var(--brand-primary);
-}
-
-.card-tag-more {
-  min-height: 44px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--glass-border-strong);
-  background: transparent;
-  color: var(--color-text-hint);
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.card-tag-more:hover {
-  background-color: var(--glass-bg-subtle);
-  color: var(--color-text-strong);
-}
 
 .feed-card-footer {
   display: flex;
@@ -1850,14 +1787,6 @@
   max-width: 42ch;
 }
 
-.loading-spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid var(--glass-border-subtle);
-  border-top-color: var(--brand-primary);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
 
 /* ==========================================================================
    모달 & 라이트박스
@@ -1911,11 +1840,6 @@
   -webkit-backdrop-filter: var(--glass-blur-heavy);
 }
 
-.modal-title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 
 .modal-title {
   margin: 0;
@@ -1944,11 +1868,6 @@
   }
 }
 
-.glass-btn.is-bookmarked {
-  color: var(--glass-badge-text);
-  border-color: var(--brand-primary);
-  background-color: var(--glass-badge-bg);
-}
 
 .modal-text {
   margin: 0;
@@ -2339,10 +2258,6 @@
     height: 28px;
   }
 
-  .feed-toolbar-btn {
-    font-size: var(--text-xs);
-    padding: 0 10px;
-  }
 
   .lightbox-nav {
     width: 40px;
@@ -3118,14 +3033,6 @@
   }
 }
 
-.compose-tools-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--glass-border-subtle);
-}
 
 .compose-status-banner {
   display: flex;
@@ -3436,11 +3343,12 @@
   gap: 14px;
 }
 
-.skeleton-line {
+.page-loading .skeleton-line {
   display: block;
   height: 16px;
   border-radius: 8px;
-  background: var(--glass-bg-subtle);
+  background: linear-gradient(90deg, var(--skeleton-base) 25%, var(--skeleton-shine) 50%, var(--skeleton-base) 75%);
+  background-size: 200% 100%;
   animation: skeletonShimmer 1.4s ease-in-out infinite;
 }
 
