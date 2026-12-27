@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { extractMetadataFromHtml, validateExternalUrl } from '../worker/lib/linkPreview.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  extractMetadataFromHtml,
+  fetchLinkPreview,
+  validateExternalUrl,
+} from '../worker/lib/linkPreview.ts';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('validateExternalUrl', () => {
   it('accepts valid public https URLs', () => {
@@ -34,5 +42,52 @@ describe('extractMetadataFromHtml', () => {
       image: 'https://example.com/images/cover.png',
       domain: 'example.com',
     });
+  });
+});
+
+describe('fetchLinkPreview', () => {
+  it('blocks redirects targeting private IPs', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/admin' } })
+    );
+    await expect(fetchLinkPreview('https://example.com/redirect')).rejects.toThrow();
+  });
+
+  it('cancels the HTML stream early once </head> is read', async () => {
+    let pulled = 0;
+    let cancelled = false;
+    const chunks = [
+      '<html><head><title>Fast</title><meta property="og:description" content="Early stop" /></head>',
+      '<body>' + 'x'.repeat(1024),
+      'x'.repeat(1024),
+      'x'.repeat(1024),
+      'x'.repeat(1024) + '</body></html>',
+    ];
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (pulled >= chunks.length) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(encoder.encode(chunks[pulled]));
+        pulled += 1;
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      })
+    );
+
+    const preview = await fetchLinkPreview('https://example.com/article');
+    expect(preview.title).toBe('Fast');
+    expect(preview.description).toBe('Early stop');
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThan(chunks.length);
   });
 });

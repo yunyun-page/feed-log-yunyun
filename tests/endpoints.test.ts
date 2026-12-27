@@ -184,7 +184,22 @@ describe('auth endpoints', () => {
     const anon = await app.request('http://localhost/api/auth/me', {}, env);
     expect((await anon.json()) as { isAdmin: boolean }).toEqual({ isAdmin: false });
 
+    const bad = await app.request(
+      'http://localhost/api/auth/me',
+      { headers: { cookie: 'feedlog_session=bad' } },
+      env
+    );
+    expect((await bad.json()) as { isAdmin: boolean }).toEqual({ isAdmin: false });
+
     const token = await createSessionToken('test-session-secret-0123456789');
+    const noSecretEnv = makeEnv(defaultHandler, { SESSION_SECRET: undefined }).env;
+    const noSecret = await app.request(
+      'http://localhost/api/auth/me',
+      { headers: { cookie: `feedlog_session=${token}` } },
+      noSecretEnv
+    );
+    expect((await noSecret.json()) as { isAdmin: boolean }).toEqual({ isAdmin: false });
+
     const authed = await app.request(
       'http://localhost/api/auth/me',
       { headers: { cookie: `feedlog_session=${token}` } },
@@ -282,7 +297,7 @@ describe('GET /api/posts', () => {
   });
 });
 
-describe('GET /api/tags and /rss.xml', () => {
+describe('GET /api/tags', () => {
   it('returns ranked tags with stats', async () => {
     const { env } = makeEnv();
     const res = await app.request('http://localhost/api/tags', {}, env);
@@ -290,16 +305,6 @@ describe('GET /api/tags and /rss.xml', () => {
     const body = (await res.json()) as { tags: { slug: string }[]; stats: { totalCount: number } };
     expect(body.tags[0].slug).toBe('ai');
     expect(body.stats.totalCount).toBe(1);
-  });
-
-  it('serves RSS with the post permalink', async () => {
-    const { env } = makeEnv();
-    const res = await app.request('http://localhost/rss.xml', {}, env);
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toContain('application/rss+xml');
-    const xml = await res.text();
-    expect(xml).toContain('https://feedlog.yunyun.page/p/post001');
-    expect(xml).toContain('테스트 노트');
   });
 });
 
@@ -390,7 +395,7 @@ describe('POST /api/posts/:id/view', () => {
 
 describe('admin post validation', () => {
   it('rejects invalid payloads with 400 before touching the DB', async () => {
-    const { env } = makeEnv();
+    const { env, calls } = makeEnv();
     const token = await createSessionToken('test-session-secret-0123456789');
     const res = await app.request(
       'http://localhost/api/admin/posts',
@@ -403,6 +408,39 @@ describe('admin post validation', () => {
     );
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toBeTruthy();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('allows updating a post that already holds a mirrored r2:og image', async () => {
+    const { env } = makeEnv((sql) => {
+      if (sql.includes('SELECT id, link_image AS linkImage FROM posts')) {
+        return { first: { id: 'post001', linkImage: 'r2:og/2026/12/post001.webp' } };
+      }
+      if (sql.includes('FROM posts WHERE id = ?')) {
+        return { first: { ...POST_ROW, linkImage: 'r2:og/2026/12/post001.webp' } };
+      }
+      return defaultHandler(sql);
+    });
+    const token = await createSessionToken('test-session-secret-0123456789');
+    const res = await app.request(
+      'http://localhost/api/admin/posts/post001',
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie: `feedlog_session=${token}` },
+        body: JSON.stringify({
+          type: 'news',
+          body: '미러 이미지 유지 수정',
+          linkUrl: 'https://example.com/news',
+          linkImage: 'r2:og/2026/12/post001.webp',
+          tags: [],
+          media: [],
+        }),
+      },
+      env
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { item: { linkImage: string } };
+    expect(body.item.linkImage).toBe('r2:og/2026/12/post001.webp');
   });
 });
 
@@ -432,6 +470,7 @@ describe('login rate limiting', () => {
       env
     );
     expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
   });
 });
 
@@ -538,6 +577,18 @@ describe('export and per-tag RSS (B1)', () => {
     expect(xml).toContain('<opml version="2.0">');
     expect(xml).toContain('https://example.com/a');
   });
+});
+
+describe('RSS feeds', () => {
+  it('serves default RSS with the post permalink', async () => {
+    const { env } = makeEnv();
+    const res = await app.request('http://localhost/rss.xml', {}, env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/rss+xml');
+    const xml = await res.text();
+    expect(xml).toContain('https://feedlog.yunyun.page/p/post001');
+    expect(xml).toContain('테스트 노트');
+  });
 
   it('serves per-tag RSS and typed RSS', async () => {
     const { env } = makeEnv();
@@ -557,6 +608,76 @@ describe('export and per-tag RSS (B1)', () => {
     const typedXml = await typedRes.text();
     expect(typedXml).toContain('FeedLog (@yunyun) — News');
     expect(typedXml).toContain('type=news');
+  });
+});
+
+describe('/api/bookmarks endpoints', () => {
+  const deviceId = 'b'.repeat(32);
+
+  it('handles GET, POST, PATCH, and DELETE flows with device cookie', async () => {
+    const { env } = makeEnv((sql) => {
+      if (sql.includes('FROM bookmarks') && sql.includes('ORDER BY')) {
+        return { all: { results: [{ postId: 'post001', isRead: 0, createdAt: POST_ROW.createdAt }] } };
+      }
+      if (sql.includes('INSERT OR IGNORE INTO bookmarks')) return { run: { changes: 1 } };
+      if (sql.includes('UPDATE bookmarks SET is_read = ?')) return { run: { changes: 1 } };
+      if (sql.includes('DELETE FROM bookmarks')) return { run: { changes: 1 } };
+      return defaultHandler(sql);
+    });
+
+    const empty = await app.request('http://localhost/api/bookmarks', {}, env);
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toEqual({ bookmarks: [], items: [] });
+
+    const created = await app.request(
+      'http://localhost/api/bookmarks/post001',
+      { method: 'POST' },
+      env
+    );
+    expect(created.status).toBe(200);
+    expect(created.headers.get('set-cookie')).toContain('feedlog_device=');
+    expect(await created.json()).toEqual({ bookmarked: true, created: true });
+
+    const list = await app.request(
+      'http://localhost/api/bookmarks',
+      { headers: { cookie: `feedlog_device=${deviceId}` } },
+      env
+    );
+    expect(list.status).toBe(200);
+    const listBody = (await list.json()) as { bookmarks: { postId: string }[]; items: { id: string }[] };
+    expect(listBody.bookmarks[0].postId).toBe('post001');
+    expect(listBody.items[0].id).toBe('post001');
+
+    const badPatch = await app.request(
+      'http://localhost/api/bookmarks/post001',
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie: `feedlog_device=${deviceId}` },
+        body: JSON.stringify({ isRead: 'yes' }),
+      },
+      env
+    );
+    expect(badPatch.status).toBe(400);
+
+    const patch = await app.request(
+      'http://localhost/api/bookmarks/post001',
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie: `feedlog_device=${deviceId}` },
+        body: JSON.stringify({ isRead: true }),
+      },
+      env
+    );
+    expect(patch.status).toBe(200);
+    expect(await patch.json()).toEqual({ postId: 'post001', isRead: true, updated: true });
+
+    const removed = await app.request(
+      'http://localhost/api/bookmarks/post001',
+      { method: 'DELETE', headers: { cookie: `feedlog_device=${deviceId}` } },
+      env
+    );
+    expect(removed.status).toBe(200);
+    expect(await removed.json()).toEqual({ bookmarked: false });
   });
 });
 

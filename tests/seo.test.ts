@@ -128,23 +128,27 @@ function makeEnv(
 }
 
 describe('GET /p/:id (SSR 메타)', () => {
-  it('rewrites title/OG/Twitter/canonical for an existing post', async () => {
+  it('rewrites title/OG/Twitter/canonical and injects bootstrap for an existing post', async () => {
     const env = makeEnv(createMockDb(POST_ROW));
     const res = await app.request('https://feedlog.yunyun.page/p/post001', {}, env);
     expect(res.status).toBe(200);
     expect(captured.get('title')?.inner).toBe('SSR 제목 — FeedLog');
-    expect(captured.get('meta[property="og:title"], meta[name="twitter:title"]')?.attrs.content).toBe(
-      'SSR 제목 — FeedLog'
+    expect(captured.get('meta[property="og:title"]')?.attrs.content).toBe('SSR 제목 — FeedLog');
+    expect(captured.get('meta[name="twitter:title"]')?.attrs.content).toBe('SSR 제목 — FeedLog');
+    expect(captured.get('meta[property="og:description"]')?.attrs.content).toBe('본문 내용입니다.');
+    expect(captured.get('meta[name="description"]')?.attrs.content).toBe('본문 내용입니다.');
+    expect(captured.get('meta[name="twitter:description"]')?.attrs.content).toBe('본문 내용입니다.');
+    expect(captured.get('meta[property="og:image"]')?.attrs.content).toBe(
+      'https://feedlog.yunyun.page/og/post001.svg'
     );
-    expect(
-      captured.get('meta[property="og:description"], meta[name="description"], meta[name="twitter:description"]')
-        ?.attrs.content
-    ).toBe('본문 내용입니다.');
-    expect(captured.get('meta[property="og:image"], meta[name="twitter:image"]')?.attrs.content).toBe(
+    expect(captured.get('meta[name="twitter:image"]')?.attrs.content).toBe(
       'https://feedlog.yunyun.page/og/post001.svg'
     );
     expect(captured.get('link[rel="canonical"]')?.attrs.href).toBe('https://feedlog.yunyun.page/p/post001');
     expect(captured.get('meta[property="og:url"]')?.attrs.content).toBe('https://feedlog.yunyun.page/p/post001');
+    const bodyAppended = captured.get('body')?.appended.join('\n') ?? '';
+    expect(bodyAppended).toContain('<template id="bootstrap-data">');
+    expect(bodyAppended).toContain('"id":"post001"');
   });
 
   it('passes special characters raw to HTMLRewriter (no double-escaping)', async () => {
@@ -153,18 +157,14 @@ describe('GET /p/:id (SSR 메타)', () => {
     const res = await app.request('https://feedlog.yunyun.page/p/post001', {}, env);
     expect(res.status).toBe(200);
     expect(captured.get('title')?.inner).toBe('A & "B" <C> — FeedLog');
-    expect(captured.get('meta[property="og:title"], meta[name="twitter:title"]')?.attrs.content).toBe(
-      'A & "B" <C> — FeedLog'
-    );
-    expect(
-      captured.get('meta[property="og:description"], meta[name="description"], meta[name="twitter:description"]')?.attrs.content
-    ).toBe('본문 & 설명 > 인용');
+    expect(captured.get('meta[property="og:title"]')?.attrs.content).toBe('A & "B" <C> — FeedLog');
+    expect(captured.get('meta[property="og:description"]')?.attrs.content).toBe('본문 & 설명 > 인용');
   });
 
-  it('returns a real 404 status for a missing post (no soft-404)', async () => {
+  it('returns a real 404 status for a missing post and nested /p/ paths', async () => {
     const env = makeEnv(createMockDb(null));
-    const res = await app.request('https://feedlog.yunyun.page/p/missing', {}, env);
-    expect(res.status).toBe(404);
+    expect((await app.request('https://feedlog.yunyun.page/p/missing', {}, env)).status).toBe(404);
+    expect((await app.request('https://feedlog.yunyun.page/p/a/b', {}, env)).status).toBe(404);
   });
 });
 

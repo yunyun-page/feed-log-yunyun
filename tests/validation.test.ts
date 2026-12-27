@@ -2,14 +2,42 @@ import { describe, expect, it } from 'vitest';
 import { detectImageMime, parseSavePayload } from '../worker/lib/validation.ts';
 
 describe('parseSavePayload', () => {
-  it('accepts a minimal valid news payload', () => {
-    const result = parseSavePayload({ type: 'news', body: 'hello', tags: ['a', 1, 'b'] });
+  it('accepts a minimal valid news payload and trims strings', () => {
+    const result = parseSavePayload({
+      type: 'news',
+      title: '  제목  ',
+      body: '  hello  ',
+      tags: ['a', 1, 'b'],
+    });
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.type).toBe('news');
+      expect(result.data.title).toBe('제목');
+      expect(result.data.body).toBe('hello');
       expect(result.data.tags).toEqual(['a', 'b']);
       expect(result.data.isPinned).toBe(false);
     }
+  });
+
+  it('accepts valid mirrored r2:og linkImage and rejects invalid r2 paths', () => {
+    const valid = parseSavePayload({
+      type: 'news',
+      body: 'hello',
+      linkUrl: 'https://example.com/post',
+      linkImage: 'r2:og/2026/12/post1.webp',
+    });
+    expect(valid.ok).toBe(true);
+    if (valid.ok) {
+      expect(valid.data.linkImage).toBe('r2:og/2026/12/post1.webp');
+    }
+
+    const traversal = parseSavePayload({
+      type: 'news',
+      body: 'hello',
+      linkUrl: 'https://example.com/post',
+      linkImage: 'r2:../secret.png',
+    });
+    expect(traversal.ok).toBe(false);
   });
 
   it('rejects invalid type and empty body+link', () => {

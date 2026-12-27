@@ -1,62 +1,56 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { CONTENT_SECURITY_POLICY, SECURITY_HEADERS } from '../worker/middleware/security.ts';
 
-// 정적 자산(public/_headers)과 워커(worker/middleware/security.ts)가 동일한 CSP를 적용하고,
-// index.html 인라인 테마 스크립트 해시가 양쪽에 동기화됐는지 보장한다.
-// 어느 한쪽만 변경되면 프로덕션에서 인라인 스크립트 또는 외부 스크립트가 CSP에 걸려 조용히 깨진다.
+function parseHeadersBlock(content: string): Map<string, string> {
+  const map = new Map<string, string>();
+  let inGlobal = false;
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    if (line === '/*') {
+      inGlobal = true;
+      continue;
+    }
+    if (!rawLine.startsWith(' ') && !rawLine.startsWith('\t')) {
+      inGlobal = false;
+      continue;
+    }
+    if (!inGlobal) continue;
+    const colon = line.indexOf(':');
+    if (colon === -1) continue;
+    map.set(line.slice(0, colon).trim(), line.slice(colon + 1).trim());
+  }
+  return map;
+}
+
 describe('CSP / 보안 헤더 동기화', () => {
   const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const headersFile = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
-  const securitySource = readFileSync(new URL('../worker/middleware/security.ts', import.meta.url), 'utf8');
+  const staticHeaders = parseHeadersBlock(headersFile);
 
-  function extractWorkerCsp(): string {
-    const start = securitySource.indexOf('const CONTENT_SECURITY_POLICY = [');
-    const end = securitySource.indexOf("].join('; ')", start);
-    if (start === -1 || end === -1) throw new Error('CONTENT_SECURITY_POLICY not found');
-    const block = securitySource.slice(start, end);
-    const directives = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-    return directives.join('; ');
-  }
-
-  function extractHeadersCsp(): string {
-    const line = headersFile.split('\n').find((l) => l.includes('Content-Security-Policy:'));
-    if (!line) throw new Error('_headers CSP not found');
-    return line.split('Content-Security-Policy:')[1].trim();
-  }
-
-  it('worker CSP와 _headers CSP가 완전히 일치한다', () => {
-    expect(extractHeadersCsp()).toBe(extractWorkerCsp());
+  it('worker 보안 헤더와 _headers의 모든 키·값이 완전히 일치한다', () => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      expect(staticHeaders.get(name)).toBe(value);
+    }
+    expect(staticHeaders.get('Content-Security-Policy')).toBe(CONTENT_SECURITY_POLICY);
   });
 
   it('인라인 테마 스크립트의 SHA-256 해시가 양쪽 CSP에 포함된다', () => {
     const match = indexHtml.match(/<script>([\s\S]*?)<\/script>/);
     expect(match).not.toBeNull();
     const hash = `sha256-${createHash('sha256').update(match![1], 'utf8').digest('base64')}`;
-    expect(extractHeadersCsp()).toContain(`'${hash}'`);
-    expect(extractWorkerCsp()).toContain(`'${hash}'`);
+    expect(CONTENT_SECURITY_POLICY).toContain(`'${hash}'`);
+    expect(staticHeaders.get('Content-Security-Policy')).toContain(`'${hash}'`);
   });
 
-  it('yunyun.page 플로팅 허브 스크립트와 외부 script/connect 허용이 남아 있지 않다', () => {
+  it('외부 스크립트/허브 허용이 없고 핵심 CSP 불변식을 유지한다', () => {
     expect(indexHtml).not.toContain('https://yunyun.page/nav.js');
-    expect(extractWorkerCsp()).not.toContain('https://yunyun.page');
-    expect(extractHeadersCsp()).not.toContain('https://yunyun.page');
-    expect(extractWorkerCsp()).toContain("connect-src 'self'");
-  });
-
-  it('핵심 보안 헤더가 _headers와 워커 양쪽에 존재한다', () => {
-    for (const header of [
-      'X-Content-Type-Options',
-      'X-Frame-Options',
-      'Referrer-Policy',
-      'Permissions-Policy',
-      'Strict-Transport-Security',
-    ]) {
-      expect(headersFile).toContain(header);
-      expect(securitySource).toContain(`'${header}'`);
-    }
-    expect(headersFile).toContain('frame-ancestors \'none\'');
-    expect(extractWorkerCsp()).toContain("object-src 'none'");
+    expect(CONTENT_SECURITY_POLICY).not.toContain('https://yunyun.page');
+    expect(CONTENT_SECURITY_POLICY).toContain("connect-src 'self'");
+    expect(CONTENT_SECURITY_POLICY).toContain("object-src 'none'");
+    expect(CONTENT_SECURITY_POLICY).toContain("frame-ancestors 'none'");
   });
 });
 
