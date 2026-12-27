@@ -12,14 +12,15 @@ import {
   removeBookmark,
   setBookmarkRead,
 } from '../lib/bookmarks.ts';
+import { scheduleWait } from '../lib/cache.ts';
 import {
   getPostsByIds,
   getPostById,
-  getArchiveStats,
   listPosts,
+  pruneOldViewDedupe,
   recordDailyView,
 } from '../lib/posts.ts';
-import { fetchRankedTags } from '../lib/tags.ts';
+import { getCachedTagsAndStats } from '../lib/tags.ts';
 import { buildVisitorHash, getViewDay } from '../lib/views.ts';
 import type { AppConfig } from '../../shared/types.ts';
 
@@ -112,18 +113,16 @@ publicRoutes.post('/api/posts/:id/view', async (c) => {
   if (!result) {
     return c.json({ error: '포스트를 찾을 수 없습니다.' }, 404);
   }
+  scheduleWait(c, pruneOldViewDedupe(c.env.DB, day));
   // Set-Cookie를 발급하지 않는다 — 일일 해시 중복 집계로 쿠키 없이 동작.
   c.header('Cache-Control', 'private, no-store');
   return c.json(result);
 });
 
 publicRoutes.get('/api/tags', async (c) => {
-  const [tags, stats] = await Promise.all([
-    fetchRankedTags(c.env.DB),
-    getArchiveStats(c.env.DB),
-  ]);
+  const data = await getCachedTagsAndStats(c.env.DB, c.env.CACHE, (p) => scheduleWait(c, p));
   c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
-  return c.json({ tags, stats });
+  return c.json(data);
 });
 
 publicRoutes.get('/api/media/*', async (c) => {

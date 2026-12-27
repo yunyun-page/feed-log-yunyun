@@ -39,12 +39,16 @@ export function useAuthQuery() {
 }
 
 export function useTagsQuery(bootstrap: BootstrapData | null) {
+  const hasBootstrap = Boolean(bootstrap?.tags && bootstrap?.stats);
   return useQuery({
     queryKey: ['tags'],
     queryFn: fetchTags,
     staleTime: 30_000,
-    initialData: bootstrap ? { tags: bootstrap.tags, stats: bootstrap.stats } : undefined,
-    initialDataUpdatedAt: bootstrap ? Date.now() : undefined,
+    initialData:
+      bootstrap?.tags && bootstrap?.stats
+        ? { tags: bootstrap.tags, stats: bootstrap.stats }
+        : undefined,
+    initialDataUpdatedAt: hasBootstrap ? Date.now() : undefined,
   });
 }
 
@@ -84,10 +88,10 @@ export function useFeedInfiniteQuery(params: {
     maxPages: 3,
     placeholderData: keepPreviousData,
     initialData:
-      useBootstrap && bootstrap
+      useBootstrap && bootstrap?.feed
         ? { pages: [bootstrap.feed], pageParams: [null] }
         : undefined,
-    initialDataUpdatedAt: useBootstrap && bootstrap ? Date.now() : undefined,
+    initialDataUpdatedAt: useBootstrap && bootstrap?.feed ? Date.now() : undefined,
   });
 }
 

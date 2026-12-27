@@ -201,29 +201,37 @@ export function buildFtsQuery(groups: string[][]): string | null {
   return parts.map((part) => `(${part})`).join(' OR ');
 }
 
-export async function getArchiveStats(db: D1Database): Promise<ArchiveStats> {
-  const [postStats, tagStats] = await Promise.all([
-    db
-      .prepare(
-        `SELECT
-           COUNT(*) AS totalCount,
-           COALESCE(SUM(CASE WHEN type = 'note' THEN 1 ELSE 0 END), 0) AS noteCount,
-           COALESCE(SUM(CASE WHEN type = 'news' THEN 1 ELSE 0 END), 0) AS newsCount,
-           COALESCE(SUM(view_count), 0) AS totalViews
-         FROM posts`
-      )
-      .first<{ totalCount: number; noteCount: number; newsCount: number; totalViews: number }>(),
-    db
-      .prepare(`SELECT COUNT(DISTINCT tag_id) AS tagCount FROM post_tags`)
-      .first<{ tagCount: number }>(),
-  ]);
+export async function getArchiveStats(
+  db: D1Database,
+  precomputedTagCount?: number
+): Promise<ArchiveStats> {
+  const postStatsPromise = db
+    .prepare(
+      `SELECT
+         COUNT(*) AS totalCount,
+         COALESCE(SUM(CASE WHEN type = 'note' THEN 1 ELSE 0 END), 0) AS noteCount,
+         COALESCE(SUM(CASE WHEN type = 'news' THEN 1 ELSE 0 END), 0) AS newsCount,
+         COALESCE(SUM(view_count), 0) AS totalViews
+       FROM posts`
+    )
+    .first<{ totalCount: number; noteCount: number; newsCount: number; totalViews: number }>();
+
+  const tagCountPromise =
+    precomputedTagCount !== undefined
+      ? Promise.resolve(precomputedTagCount)
+      : db
+          .prepare(`SELECT COUNT(DISTINCT tag_id) AS tagCount FROM post_tags`)
+          .first<{ tagCount: number }>()
+          .then((row) => Number(row?.tagCount ?? 0));
+
+  const [postStats, tagCount] = await Promise.all([postStatsPromise, tagCountPromise]);
 
   return {
     totalCount: Number(postStats?.totalCount ?? 0),
     noteCount: Number(postStats?.noteCount ?? 0),
     newsCount: Number(postStats?.newsCount ?? 0),
     totalViews: Number(postStats?.totalViews ?? 0),
-    tagCount: Number(tagStats?.tagCount ?? 0),
+    tagCount,
   };
 }
 
@@ -238,9 +246,32 @@ async function hydratePosts(db: D1Database, rows: PostRow[]): Promise<PostItem[]
 
   const tagsByPost = new Map<string, PostTagRef[]>();
   const mediaByPost = new Map<string, PostMedia[]>();
+  const chunks = chunkArray(rows, HYDRATE_CHUNK_SIZE);
 
-  for (const chunk of chunkArray(rows, HYDRATE_CHUNK_SIZE)) {
-    const ids = chunk.map((r) => r.id);
+  const collectTags = (list: { postId: string; id: number; name: string; slug: string }[]) => {
+    for (const row of list) {
+      const bucket = tagsByPost.get(row.postId) ?? [];
+      bucket.push({ id: row.id, name: row.name, slug: row.slug });
+      tagsByPost.set(row.postId, bucket);
+    }
+  };
+  const collectMedia = (list: (PostMedia & { postId: string })[]) => {
+    for (const row of list) {
+      const bucket = mediaByPost.get(row.postId) ?? [];
+      bucket.push({
+        id: row.id,
+        r2Key: row.r2Key,
+        mimeType: row.mimeType,
+        sizeBytes: row.sizeBytes,
+        alt: row.alt,
+        sortOrder: row.sortOrder,
+      });
+      mediaByPost.set(row.postId, bucket);
+    }
+  };
+
+  if (chunks.length === 1) {
+    const ids = chunks[0].map((r) => r.id);
     const placeholders = ids.map(() => '?').join(',');
     const [tagResult, mediaResult] = await Promise.all([
       db
@@ -264,24 +295,46 @@ async function hydratePosts(db: D1Database, rows: PostRow[]): Promise<PostItem[]
         .bind(...ids)
         .all<PostMedia & { postId: string }>(),
     ]);
-
-    for (const row of tagResult.results ?? []) {
-      const list = tagsByPost.get(row.postId) ?? [];
-      list.push({ id: row.id, name: row.name, slug: row.slug });
-      tagsByPost.set(row.postId, list);
+    collectTags(tagResult.results ?? []);
+    collectMedia(mediaResult.results ?? []);
+  } else {
+    // 다중 청크 조회(예: /export.json)는 단일 db.batch()로 RTT를 1회로 압축한다.
+    const statements: D1PreparedStatement[] = [];
+    for (const chunk of chunks) {
+      const ids = chunk.map((r) => r.id);
+      const placeholders = ids.map(() => '?').join(',');
+      statements.push(
+        db
+          .prepare(
+            `SELECT pt.post_id AS postId, t.id AS id, t.name AS name, t.slug AS slug
+             FROM post_tags pt
+             INNER JOIN tags t ON t.id = pt.tag_id
+             WHERE pt.post_id IN (${placeholders})
+             ORDER BY t.id ASC`
+          )
+          .bind(...ids),
+        db
+          .prepare(
+            `SELECT id, post_id AS postId, r2_key AS r2Key, mime_type AS mimeType,
+                    size_bytes AS sizeBytes, alt, sort_order AS sortOrder
+             FROM post_media
+             WHERE post_id IN (${placeholders})
+             ORDER BY sort_order ASC, created_at ASC`
+          )
+          .bind(...ids)
+      );
     }
-
-    for (const row of mediaResult.results ?? []) {
-      const list = mediaByPost.get(row.postId) ?? [];
-      list.push({
-        id: row.id,
-        r2Key: row.r2Key,
-        mimeType: row.mimeType,
-        sizeBytes: row.sizeBytes,
-        alt: row.alt,
-        sortOrder: row.sortOrder,
-      });
-      mediaByPost.set(row.postId, list);
+    const results = await db.batch(statements);
+    for (let i = 0; i < chunks.length; i++) {
+      const tagRows = (results[i * 2]?.results ?? []) as {
+        postId: string;
+        id: number;
+        name: string;
+        slug: string;
+      }[];
+      const mediaRows = (results[i * 2 + 1]?.results ?? []) as (PostMedia & { postId: string })[];
+      collectTags(tagRows);
+      collectMedia(mediaRows);
     }
   }
 
@@ -325,18 +378,51 @@ export async function getPostById(db: D1Database, id: string): Promise<PostItem 
 export async function getPostsByIds(db: D1Database, ids: string[]): Promise<PostItem[]> {
   const unique = [...new Set(ids.filter((id) => typeof id === 'string' && id.length > 0))];
   if (unique.length === 0) return [];
+  const chunks = chunkArray(unique, HYDRATE_CHUNK_SIZE);
   const rows: PostRow[] = [];
-  for (const chunk of chunkArray(unique, HYDRATE_CHUNK_SIZE)) {
-    const placeholders = chunk.map(() => '?').join(',');
+  if (chunks.length === 1) {
+    const placeholders = chunks[0].map(() => '?').join(',');
     const { results } = await db
       .prepare(`SELECT ${POST_SELECT_COLUMNS} FROM posts WHERE id IN (${placeholders})`)
-      .bind(...chunk)
+      .bind(...chunks[0])
       .all<PostRow>();
     rows.push(...(results ?? []));
+  } else {
+    const statements = chunks.map((chunk) => {
+      const placeholders = chunk.map(() => '?').join(',');
+      return db
+        .prepare(`SELECT ${POST_SELECT_COLUMNS} FROM posts WHERE id IN (${placeholders})`)
+        .bind(...chunk);
+    });
+    const batchResults = await db.batch(statements);
+    for (const res of batchResults) {
+      rows.push(...((res?.results ?? []) as PostRow[]));
+    }
   }
   const items = await hydratePosts(db, rows);
   const byId = new Map(items.map((item) => [item.id, item]));
   return unique.map((id) => byId.get(id)).filter((item): item is PostItem => Boolean(item));
+}
+
+/** OPML 내보내기 전용 단일 쿼리 (본문·태그·미디어 하이드레이션 생략). */
+export async function listLinkPostsForOpml(
+  db: D1Database,
+  limit = 5000
+): Promise<
+  Pick<PostItem, 'id' | 'title' | 'linkUrl' | 'linkTitle' | 'linkDomain' | 'createdAt'>[]
+> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, title, link_url AS linkUrl, link_title AS linkTitle,
+              link_domain AS linkDomain, created_at AS createdAt
+       FROM posts
+       WHERE link_url IS NOT NULL
+       ORDER BY created_at DESC, id DESC
+       LIMIT ?`
+    )
+    .bind(limit)
+    .all<Pick<PostItem, 'id' | 'title' | 'linkUrl' | 'linkTitle' | 'linkDomain' | 'createdAt'>>();
+  return results ?? [];
 }
 
 /** B1: Export용 전체 게시물 조회 (하이드레이션은 50개 단위로 나눠 D1 파라미터 한도 회피). */
@@ -348,25 +434,40 @@ export async function listAllPosts(db: D1Database, limit = 5000): Promise<PostIt
   return hydratePosts(db, results ?? []);
 }
 
+function buildKeysetCursorClause(
+  colExpr: string,
+  primaryVal: number,
+  cursor: { createdAt: string; id: string }
+): { clause: string; params: unknown[] } {
+  return {
+    clause: `(
+      ${colExpr} < ?
+      OR (${colExpr} = ? AND p.created_at < ?)
+      OR (${colExpr} = ? AND p.created_at = ? AND p.id < ?)
+    )`,
+    params: [primaryVal, primaryVal, cursor.createdAt, primaryVal, cursor.createdAt, cursor.id],
+  };
+}
+
 export async function listPosts(db: D1Database, query: ListPostsQuery): Promise<FeedResponse> {
   const rawLimit = query.limit ?? 20;
   const limit = Number.isFinite(rawLimit)
     ? Math.min(Math.max(Math.trunc(rawLimit), 1), 50)
     : 20;
-  const where: string[] = [];
-  const params: unknown[] = [];
+  const baseWhere: string[] = [];
+  const baseParams: unknown[] = [];
 
   const q = query.q?.trim() ?? '';
   const parsedSearch = q ? parseSearchQuery(q) : { groups: [], tags: [], type: null };
   const explicitType = query.type === 'note' || query.type === 'news' ? query.type : null;
 
   if (explicitType && parsedSearch.type && explicitType !== parsedSearch.type) {
-    where.push('0 = 1');
+    baseWhere.push('0 = 1');
   } else {
     const effectiveType = explicitType ?? parsedSearch.type;
     if (effectiveType) {
-      where.push('p.type = ?');
-      params.push(effectiveType);
+      baseWhere.push('p.type = ?');
+      baseParams.push(effectiveType);
     }
   }
 
@@ -374,17 +475,67 @@ export async function listPosts(db: D1Database, query: ListPostsQuery): Promise<
   if (query.tag && query.tag.trim()) tagFilters.push(query.tag.trim().toLowerCase());
   tagFilters.push(...parsedSearch.tags);
   for (const tagSlug of new Set(tagFilters)) {
-    where.push(
+    baseWhere.push(
       `EXISTS (
          SELECT 1 FROM post_tags pt
          INNER JOIN tags t ON t.id = pt.tag_id
          WHERE pt.post_id = p.id AND t.slug = ?
        )`
     );
-    params.push(tagSlug);
+    baseParams.push(tagSlug);
   }
 
+  const cursor = decodeCursor(query.cursor);
   const ftsQuery = parsedSearch.groups.length > 0 ? buildFtsQuery(parsedSearch.groups) : null;
+  const sort: FeedSort =
+    query.sort === 'views'
+      ? 'views'
+      : query.sort === 'relevance' && ftsQuery
+        ? 'relevance'
+        : 'latest';
+
+  const statsPromise =
+    query.includeStats === false ? Promise.resolve(EMPTY_STATS) : getArchiveStats(db);
+
+  // 2단계 검색 최적화: relevance 정렬 + FTS 매칭 구간에서는 먼저 FTS5 INNER JOIN으로
+  // 풀테이블 OR LIKE 스캔 없이 한 페이지가 가득 차는지 확인한다.
+  if (sort === 'relevance' && ftsQuery && (!cursor || cursor.isPinned === 1)) {
+    const ftsWhere = [...baseWhere];
+    const ftsParams: unknown[] = [ftsQuery, ...baseParams];
+    if (cursor) {
+      ftsWhere.push('(p.created_at < ? OR (p.created_at = ? AND p.id < ?))');
+      ftsParams.push(cursor.createdAt, cursor.createdAt, cursor.id);
+    }
+    const ftsWhereSql = ftsWhere.length > 0 ? `WHERE ${ftsWhere.join(' AND ')}` : '';
+    const ftsSql = `
+      WITH matched AS (SELECT DISTINCT post_id FROM posts_fts WHERE posts_fts MATCH ?)
+      SELECT p.id, p.type, p.title, p.body,
+             p.link_url AS linkUrl, p.link_title AS linkTitle, p.link_description AS linkDescription,
+             p.link_image AS linkImage, p.link_domain AS linkDomain,
+             p.is_pinned AS isPinned, p.view_count AS viewCount,
+             p.created_at AS createdAt, p.updated_at AS updatedAt, 1 AS matched
+      FROM posts p
+      INNER JOIN matched m ON m.post_id = p.id
+      ${ftsWhereSql}
+      ORDER BY p.created_at DESC, p.id DESC
+      LIMIT ?
+    `;
+    const ftsRes = await db.prepare(ftsSql).bind(...ftsParams, limit + 1).all<PostRow>();
+    const ftsRows = ftsRes.results ?? [];
+    if (ftsRows.length > limit) {
+      const pageRows = ftsRows.slice(0, limit);
+      const [items, stats] = await Promise.all([hydratePosts(db, pageRows), statsPromise]);
+      const lastRow = pageRows[pageRows.length - 1];
+      return {
+        items,
+        nextCursor: lastRow ? encodeCursor({ ...lastRow, isPinned: 1 }) : null,
+        stats,
+      };
+    }
+  }
+
+  const where = [...baseWhere];
+  const params = [...baseParams];
   if (parsedSearch.groups.length > 0) {
     const likePatterns: string[] = [];
     const likeClauses: string[] = [];
@@ -409,65 +560,19 @@ export async function listPosts(db: D1Database, query: ListPostsQuery): Promise<
     }
   }
 
-  const cursor = decodeCursor(query.cursor);
-  const sort: FeedSort =
-    query.sort === 'views'
-      ? 'views'
-      : query.sort === 'relevance' && q && ftsQuery
-        ? 'relevance'
-        : 'latest';
-
   if (cursor) {
-    if (sort === 'views') {
-      where.push(
-        `(
-          p.view_count < ?
-          OR (p.view_count = ? AND p.created_at < ?)
-          OR (p.view_count = ? AND p.created_at = ? AND p.id < ?)
-        )`
-      );
-      params.push(
-        cursor.viewCount,
-        cursor.viewCount,
-        cursor.createdAt,
-        cursor.viewCount,
-        cursor.createdAt,
-        cursor.id
-      );
-    } else if (sort === 'relevance') {
-      const matchedExpr = `(CASE WHEN p.id IN (SELECT post_id FROM matched) THEN 1 ELSE 0 END)`;
-      where.push(
-        `(
-          ${matchedExpr} < ?
-          OR (${matchedExpr} = ? AND p.created_at < ?)
-          OR (${matchedExpr} = ? AND p.created_at = ? AND p.id < ?)
-        )`
-      );
-      params.push(
-        cursor.isPinned,
-        cursor.isPinned,
-        cursor.createdAt,
-        cursor.isPinned,
-        cursor.createdAt,
-        cursor.id
-      );
-    } else {
-      where.push(
-        `(
-          p.is_pinned < ?
-          OR (p.is_pinned = ? AND p.created_at < ?)
-          OR (p.is_pinned = ? AND p.created_at = ? AND p.id < ?)
-        )`
-      );
-      params.push(
-        cursor.isPinned,
-        cursor.isPinned,
-        cursor.createdAt,
-        cursor.isPinned,
-        cursor.createdAt,
-        cursor.id
-      );
-    }
+    const cursorDef =
+      sort === 'views'
+        ? buildKeysetCursorClause('p.view_count', cursor.viewCount, cursor)
+        : sort === 'relevance'
+          ? buildKeysetCursorClause(
+              '(CASE WHEN p.id IN (SELECT post_id FROM matched) THEN 1 ELSE 0 END)',
+              cursor.isPinned,
+              cursor
+            )
+          : buildKeysetCursorClause('p.is_pinned', cursor.isPinned, cursor);
+    where.push(cursorDef.clause);
+    params.push(...cursorDef.params);
   }
 
   const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
@@ -497,7 +602,7 @@ export async function listPosts(db: D1Database, query: ListPostsQuery): Promise<
   const bindParams = ftsQuery ? [ftsQuery, ...params, limit + 1] : [...params, limit + 1];
   const [{ results }, stats] = await Promise.all([
     db.prepare(sql).bind(...bindParams).all<PostRow>(),
-    query.includeStats === false ? Promise.resolve(EMPTY_STATS) : getArchiveStats(db),
+    statsPromise,
   ]);
 
   const rows = results ?? [];
@@ -696,7 +801,9 @@ export async function savePost(
   await db.batch(statements);
 
   if (removedMedia.length > 0) {
-    await bucket.delete(removedMedia.map((m) => m.r2Key)).catch(() => undefined);
+    await bucket.delete(removedMedia.map((m) => m.r2Key)).catch((err) => {
+      console.warn('savePost removedMedia R2 delete failed:', err);
+    });
   }
   const oldMirroredImage = existingRow?.linkImage;
   if (
@@ -706,7 +813,9 @@ export async function savePost(
   ) {
     await bucket
       .delete(oldMirroredImage.slice(MIRRORED_IMAGE_PREFIX.length))
-      .catch(() => undefined);
+      .catch((err) => {
+        console.warn('savePost old OG R2 delete failed:', err);
+      });
   }
 
   const saved = await getPostById(db, postId);
@@ -717,17 +826,15 @@ export async function savePost(
 }
 
 export async function togglePostPin(db: D1Database, postId: string): Promise<PostItem | null> {
-  const existing = await db
-    .prepare(`SELECT is_pinned AS isPinned FROM posts WHERE id = ?`)
-    .bind(postId)
-    .first<{ isPinned: number }>();
-  if (!existing) return null;
-
-  const next = existing.isPinned === 1 ? 0 : 1;
-  await db
-    .prepare(`UPDATE posts SET is_pinned = ?, updated_at = ? WHERE id = ?`)
-    .bind(next, new Date().toISOString(), postId)
-    .run();
+  const updated = await db
+    .prepare(
+      `UPDATE posts SET is_pinned = 1 - is_pinned, updated_at = ?
+       WHERE id = ?
+       RETURNING id`
+    )
+    .bind(new Date().toISOString(), postId)
+    .first<{ id: string }>();
+  if (!updated) return null;
   return getPostById(db, postId);
 }
 
@@ -743,17 +850,19 @@ export async function deletePost(db: D1Database, bucket: R2Bucket, postId: strin
     .bind(postId)
     .all<{ r2Key: string }>();
 
-  if (mediaRows && mediaRows.length > 0) {
-    await bucket.delete(mediaRows.map((m) => m.r2Key)).catch(() => undefined);
-  }
+  const keysToDelete = (mediaRows ?? []).map((m) => m.r2Key);
   if (existing.linkImage?.startsWith(MIRRORED_IMAGE_PREFIX)) {
-    await bucket
-      .delete(existing.linkImage.slice(MIRRORED_IMAGE_PREFIX.length))
-      .catch(() => undefined);
+    keysToDelete.push(existing.linkImage.slice(MIRRORED_IMAGE_PREFIX.length));
+  }
+  if (keysToDelete.length > 0) {
+    await bucket.delete(keysToDelete).catch((err) => {
+      console.warn('deletePost R2 delete failed:', err);
+    });
   }
 
   // FK CASCADE 여부와 무관하게 자식 행을 명시적으로 정리 (고아 행 방지)
   await db.batch([
+    db.prepare(`DELETE FROM bookmarks WHERE post_id = ?`).bind(postId),
     db.prepare(`DELETE FROM post_tags WHERE post_id = ?`).bind(postId),
     db.prepare(`DELETE FROM post_media WHERE post_id = ?`).bind(postId),
     db.prepare(`DELETE FROM posts_fts WHERE post_id = ?`).bind(postId),
@@ -800,4 +909,20 @@ export async function recordDailyView(
     .first<{ viewCount: number }>();
   if (!row) return null;
   return { viewCount: Number(row.viewCount), counted: false };
+}
+
+let lastPrunedViewDay = '';
+
+/** 격리 인스턴스당 하루 1회만 7일 이전 중복 방지 행을 정리한다 (idx_view_dedupe_day 활용). */
+export async function pruneOldViewDedupe(db: D1Database, currentDay: string): Promise<void> {
+  if (lastPrunedViewDay === currentDay) return;
+  const parsed = Date.parse(`${currentDay}T00:00:00.000Z`);
+  if (!Number.isFinite(parsed)) return;
+  const cutoffDay = new Date(parsed - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  try {
+    await db.prepare(`DELETE FROM post_view_dedupe WHERE day < ?`).bind(cutoffDay).run();
+    lastPrunedViewDay = currentDay;
+  } catch (err) {
+    console.warn('pruneOldViewDedupe failed:', err);
+  }
 }

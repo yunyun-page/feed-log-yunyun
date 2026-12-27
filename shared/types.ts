@@ -1,4 +1,5 @@
 export type PostType = 'note' | 'news';
+export type FeedTab = 'all' | PostType | 'bookmarks';
 /** 피드 정렬 — latest: 고정 게시물 우선+최신순, views: 조회수 순, relevance: 검색 관련도(FTS 우선) */
 export type FeedSort = 'latest' | 'views' | 'relevance';
 export type MediaPreset = 'feed' | 'full';
@@ -105,10 +106,13 @@ export interface AppConfig {
   };
 }
 
-/** C2: 홈 HTML 셸에 인라인 주입되는 초기 데이터 (비실행 template 태그, CSP 영향 없음) */
+/** C2: HTML 셸에 인라인 주입되는 초기 데이터 (비실행 template 태그, CSP 영향 없음) */
 export interface BootstrapData {
   config: AppConfig;
-  feed: FeedResponse;
-  tags: TagSummary[];
-  stats: ArchiveStats;
+  feed?: FeedResponse;
+  tags?: TagSummary[];
+  stats?: ArchiveStats;
+  post?: PostItem;
+  auth?: { isAdmin: boolean };
+  hasDevice?: boolean;
 }

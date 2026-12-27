@@ -21,7 +21,13 @@ import {
   savePost,
   togglePostPin,
 } from '../lib/posts.ts';
+import { invalidateTagsAndStatsCache } from '../lib/tags.ts';
 import { detectImageMime, parseSavePayload } from '../lib/validation.ts';
+
+function invalidatePostCaches(c: Context<{ Bindings: Env }>, postId: string): void {
+  purgePublicCache(c, [`/api/posts/${postId}`, `/p/${postId}`, `/og/${postId}.svg`]);
+  invalidateTagsAndStatsCache(c.env.CACHE, (p) => scheduleWait(c, p));
+}
 
 async function parseJsonBody(
   c: Context<{ Bindings: Env }>,
@@ -227,7 +233,7 @@ adminRoutes.post('/api/admin/posts', async (c) => {
       allowDuplicate: parsed.data.allowDuplicate,
       mirrorOgImage: true,
     });
-    purgePublicCache(c, [`/api/posts/${item.id}`]);
+    invalidatePostCaches(c, item.id);
     return c.json({ item }, 201);
   } catch (err) {
     if (err instanceof DuplicateLinkError) {
@@ -255,7 +261,7 @@ adminRoutes.patch('/api/admin/posts/:id', async (c) => {
       allowDuplicate: parsed.data.allowDuplicate,
       mirrorOgImage: true,
     });
-    purgePublicCache(c, [`/api/posts/${item.id}`]);
+    invalidatePostCaches(c, item.id);
     return c.json({ item });
   } catch (err) {
     if (err instanceof DuplicateLinkError) {
@@ -274,15 +280,16 @@ adminRoutes.post('/api/admin/posts/:id/pin', async (c) => {
   if (!item) {
     return c.json({ error: '포스트를 찾을 수 없습니다.' }, 404);
   }
-  purgePublicCache(c, [`/api/posts/${item.id}`]);
+  invalidatePostCaches(c, item.id);
   return c.json({ item });
 });
 
 adminRoutes.delete('/api/admin/posts/:id', async (c) => {
-  const deleted = await deletePost(c.env.DB, c.env.MEDIA, c.req.param('id'));
+  const postId = c.req.param('id');
+  const deleted = await deletePost(c.env.DB, c.env.MEDIA, postId);
   if (!deleted) {
     return c.json({ error: '포스트를 찾을 수 없습니다.' }, 404);
   }
-  purgePublicCache(c, [`/api/posts/${c.req.param('id')}`]);
+  invalidatePostCaches(c, postId);
   return c.json({ deleted: true });
 });

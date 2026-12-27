@@ -2,9 +2,11 @@ import { Hono } from 'hono';
 import type { BootstrapData, FeedSort, PostType } from '../../shared/types.ts';
 import { buildMediaUrl, resolveLinkImageUrl } from '../../shared/media.ts';
 import type { Env } from '../env.d.ts';
+import { parseCookieHeader } from '../lib/auth.ts';
+import { scheduleWait } from '../lib/cache.ts';
 import { escapeXml } from '../lib/escape.ts';
-import { getPostById, getArchiveStats, listPosts } from '../lib/posts.ts';
-import { fetchRankedTags } from '../lib/tags.ts';
+import { getPostById, listPosts } from '../lib/posts.ts';
+import { getCachedTagsAndStats } from '../lib/tags.ts';
 import { getAppConfig } from './public.ts';
 
 export const seoRoutes = new Hono<{ Bindings: Env }>();
@@ -24,12 +26,30 @@ function injectBootstrapHtml(html: string, data: BootstrapData): string {
   return `${html}${template}`;
 }
 
-seoRoutes.get('/', async (c) => {
-  const assetRes = await c.env.ASSETS.fetch(new Request(new URL('/', c.req.url).toString(), c.req.raw));
-  if (!(assetRes.headers.get('content-type') ?? '').includes('text/html')) {
-    return assetRes;
-  }
+function getSessionHints(cookieHeader: string | undefined): {
+  isAnonymous: boolean;
+  hints: Pick<BootstrapData, 'auth' | 'hasDevice'>;
+} {
+  const cookies = parseCookieHeader(cookieHeader);
+  const hasSession = 'feedlog_session' in cookies;
+  const hasDevice = 'feedlog_device' in cookies;
+  const isAnonymous = !hasSession && !hasDevice;
+  return {
+    isAnonymous,
+    hints: {
+      ...(hasSession ? {} : { auth: { isAdmin: false } }),
+      ...(hasDevice ? {} : { hasDevice: false }),
+    },
+  };
+}
 
+function withCacheControl(res: Response, cacheControl: string): Response {
+  const headers = new Headers(res.headers);
+  headers.set('Cache-Control', cacheControl);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+seoRoutes.get('/', async (c) => {
   const url = new URL(c.req.url);
   const typeParam = url.searchParams.get('type');
   const type: 'all' | PostType = typeParam === 'note' || typeParam === 'news' ? typeParam : 'all';
@@ -38,45 +58,62 @@ seoRoutes.get('/', async (c) => {
   const sortParam = url.searchParams.get('sort');
   const sort: FeedSort =
     sortParam === 'views' || sortParam === 'relevance' ? sortParam : 'latest';
+  const { isAnonymous, hints } = getSessionHints(c.req.header('cookie'));
+  const cacheControl =
+    isAnonymous && url.search === ''
+      ? 'public, max-age=30, stale-while-revalidate=60'
+      : 'private, no-store';
 
   const config = getAppConfig(c.env, c.req.url);
+  const assetPromise = c.env.ASSETS.fetch(new Request(new URL('/', c.req.url).toString(), c.req.raw));
+
   try {
-    const [feed, tags, stats] = await Promise.all([
+    const [assetRes, feed, { tags, stats }] = await Promise.all([
+      assetPromise,
       listPosts(c.env.DB, { type, tag, q, sort, limit: 20, includeStats: false }),
-      fetchRankedTags(c.env.DB),
-      getArchiveStats(c.env.DB),
+      getCachedTagsAndStats(c.env.DB, c.env.CACHE, (p) => scheduleWait(c, p)),
     ]);
+    if (!(assetRes.headers.get('content-type') ?? '').includes('text/html')) {
+      return assetRes;
+    }
+
     const data: BootstrapData = {
       config,
       feed: { ...feed, stats },
       tags,
       stats,
+      ...hints,
     };
 
-    if (typeof HTMLRewriter === 'undefined') {
-      const html = injectBootstrapHtml(await assetRes.text(), data);
-      return new Response(html, { status: assetRes.status, headers: assetRes.headers });
-    }
-
-    return new HTMLRewriter()
-      .on('body', {
-        element(el) {
-          el.append(
-            `<template id="bootstrap-data">${safeJsonForHtml(data)}</template>`,
-            { html: true }
-          );
-        },
-      })
-      .transform(assetRes);
+    const output =
+      typeof HTMLRewriter === 'undefined'
+        ? new Response(injectBootstrapHtml(await assetRes.text(), data), {
+            status: assetRes.status,
+            headers: assetRes.headers,
+          })
+        : new HTMLRewriter()
+            .on('body', {
+              element(el) {
+                el.append(
+                  `<template id="bootstrap-data">${safeJsonForHtml(data)}</template>`,
+                  { html: true }
+                );
+              },
+            })
+            .transform(assetRes);
+    return withCacheControl(output, cacheControl);
   } catch (err) {
     console.error(err);
-    return assetRes;
+    return assetPromise;
   }
 });
 
 seoRoutes.get('/p/:id', async (c) => {
-  const assetRes = await c.env.ASSETS.fetch(new Request(new URL('/', c.req.url).toString(), c.req.raw));
-  const post = await getPostById(c.env.DB, c.req.param('id'));
+  const { isAnonymous, hints } = getSessionHints(c.req.header('cookie'));
+  const [assetRes, post] = await Promise.all([
+    c.env.ASSETS.fetch(new Request(new URL('/', c.req.url).toString(), c.req.raw)),
+    getPostById(c.env.DB, c.req.param('id')),
+  ]);
   if (!post) {
     // 소프트 404 방지: 본문은 SPA 셸을 유지하되 상태 코드는 404로 반환
     return new Response(assetRes.body, { status: 404, headers: assetRes.headers });
@@ -99,6 +136,18 @@ seoRoutes.get('/p/:id', async (c) => {
     : resolveLinkImageUrl(post.linkImage, cfg.mediaOrigin, 'full') ||
       `${cfg.siteOrigin}/og/${post.id}.svg`;
   const canonicalUrl = `${cfg.siteOrigin}/p/${post.id}`;
+  const bootstrap: BootstrapData = { config: cfg, post, ...hints };
+  const cacheControl = isAnonymous
+    ? 'public, max-age=60, stale-while-revalidate=120'
+    : 'private, no-store';
+
+  if (typeof HTMLRewriter === 'undefined') {
+    const html = injectBootstrapHtml(await assetRes.text(), bootstrap);
+    return withCacheControl(
+      new Response(html, { status: assetRes.status, headers: assetRes.headers }),
+      cacheControl
+    );
+  }
 
   // HTMLRewriter는 setAttribute/setInnerContent(기본 텍스트 모드) 값을 직렬화 시 이스케이프하므로
   // 사전 이스케이프하면 이중 인코딩(& → &amp;amp;)이 발생한다. 원본 값을 그대로 전달한다.
@@ -133,9 +182,17 @@ seoRoutes.get('/p/:id', async (c) => {
         el.setAttribute('href', canonicalUrl);
       },
     })
+    .on('body', {
+      element(el) {
+        el.append(
+          `<template id="bootstrap-data">${safeJsonForHtml(bootstrap)}</template>`,
+          { html: true }
+        );
+      },
+    })
     .transform(assetRes);
 
-  return transformed;
+  return withCacheControl(transformed, cacheControl);
 });
 
 /** B5: 게시물별 동적 공유 카드 (1200×630 SVG) */

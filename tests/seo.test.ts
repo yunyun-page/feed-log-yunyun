@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import app from '../worker/index.ts';
 import type { Env } from '../worker/env.d.ts';
 
@@ -7,17 +7,22 @@ import type { Env } from '../worker/env.d.ts';
 interface CapturedElement {
   attrs: Record<string, string>;
   inner: string;
+  appended: string[];
 }
 const captured = new Map<string, CapturedElement>();
 
 class FakeElement {
   attrs: Record<string, string> = {};
   inner = '';
+  appended: string[] = [];
   setAttribute(name: string, value: string) {
     this.attrs[name] = value;
   }
   setInnerContent(value: string) {
     this.inner = value;
+  }
+  append(value: string) {
+    this.appended.push(value);
   }
 }
 class FakeHTMLRewriter {
@@ -31,14 +36,28 @@ class FakeHTMLRewriter {
     for (const [selector, handler] of this.handlers) {
       const el = new FakeElement();
       handler.element(el);
-      captured.set(selector, { attrs: el.attrs, inner: el.inner });
+      const record = { attrs: el.attrs, inner: el.inner, appended: el.appended };
+      for (const part of selector.split(',').map((s) => s.trim()).filter(Boolean)) {
+        captured.set(part, record);
+      }
+      captured.set(selector, record);
     }
     return response;
   }
 }
 
+const originalHTMLRewriter = (globalThis as Record<string, unknown>).HTMLRewriter;
+
 beforeAll(() => {
   (globalThis as Record<string, unknown>).HTMLRewriter = FakeHTMLRewriter;
+});
+
+afterAll(() => {
+  if (originalHTMLRewriter === undefined) {
+    delete (globalThis as Record<string, unknown>).HTMLRewriter;
+  } else {
+    (globalThis as Record<string, unknown>).HTMLRewriter = originalHTMLRewriter;
+  }
 });
 
 const POST_ROW = {

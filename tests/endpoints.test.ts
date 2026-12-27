@@ -506,7 +506,7 @@ describe('GET / (C2 bootstrap 주입)', () => {
 
 describe('export and per-tag RSS (B1)', () => {
   function exportHandler(sql: string): FakeResult {
-    if (sql.includes('FROM posts ORDER BY created_at')) {
+    if (sql.includes('FROM posts ORDER BY created_at') || sql.includes('WHERE link_url IS NOT NULL')) {
       return { all: { results: [{ ...POST_ROW, linkUrl: 'https://example.com/a' }] } };
     }
     return defaultHandler(sql);

@@ -51,18 +51,19 @@ export async function addBookmark(
   deviceId: string,
   postId: string
 ): Promise<'added' | 'exists' | 'missing-post'> {
-  const post = await db.prepare(`SELECT id FROM posts WHERE id = ?`).bind(postId).first<{ id: string }>();
-  if (!post) return 'missing-post';
-  const existing = await db
-    .prepare(`SELECT post_id FROM bookmarks WHERE device_id = ? AND post_id = ?`)
-    .bind(deviceId, postId)
-    .first<{ post_id: string }>();
-  if (existing) return 'exists';
-  await db
-    .prepare(`INSERT OR IGNORE INTO bookmarks (device_id, post_id, is_read) VALUES (?, ?, 0)`)
+  const inserted = await db
+    .prepare(
+      `INSERT OR IGNORE INTO bookmarks (device_id, post_id, is_read)
+       SELECT ?, id, 0 FROM posts WHERE id = ?`
+    )
     .bind(deviceId, postId)
     .run();
-  return 'added';
+  if (Number(inserted.meta?.changes ?? 0) > 0) return 'added';
+  const post = await db
+    .prepare(`SELECT id FROM posts WHERE id = ?`)
+    .bind(postId)
+    .first<{ id: string }>();
+  return post ? 'exists' : 'missing-post';
 }
 
 export async function removeBookmark(db: D1Database, deviceId: string, postId: string): Promise<boolean> {
@@ -86,7 +87,7 @@ export async function setBookmarkRead(
   return Number(res.meta?.changes ?? 0) > 0;
 }
 
-/** localStorage에 남아 있던 기존 북마크 ID 목록을 1회 이전한다. */
+/** localStorage에 남아 있던 기존 북마크 ID 목록을 1회 이전한다 (50개 청크 배치). */
 export async function importBookmarks(
   db: D1Database,
   deviceId: string,
@@ -95,14 +96,16 @@ export async function importBookmarks(
   const unique = [...new Set(ids.filter((id) => typeof id === 'string' && id.length > 0))].slice(0, 200);
   if (unique.length === 0) return 0;
   const statements: D1PreparedStatement[] = [];
-  for (const id of unique) {
+  for (let i = 0; i < unique.length; i += 50) {
+    const chunk = unique.slice(i, i + 50);
+    const placeholders = chunk.map(() => '?').join(',');
     statements.push(
       db
         .prepare(
           `INSERT OR IGNORE INTO bookmarks (device_id, post_id, is_read)
-           SELECT ?, id, 0 FROM posts WHERE id = ?`
+           SELECT ?, id, 0 FROM posts WHERE id IN (${placeholders})`
         )
-        .bind(deviceId, id)
+        .bind(deviceId, ...chunk)
     );
   }
   const results = await db.batch(statements);
@@ -118,9 +121,5 @@ export async function listBookmarkItems(
   if (bookmarks.length === 0) return { bookmarks, items: [] };
   const ids = bookmarks.map((b) => b.postId);
   const items = await hydrate(db, ids);
-  const byId = new Map(items.map((item) => [item.id, item]));
-  return {
-    bookmarks,
-    items: ids.map((id) => byId.get(id)).filter((item): item is PostItem => Boolean(item)),
-  };
+  return { bookmarks, items };
 }

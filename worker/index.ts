@@ -20,13 +20,17 @@ app.onError((err, c) => {
 
 app.use('*', securityHeaders());
 
-// 읽기 전용 공개 응답: ETag(조건부 304) → Cache API 순으로 감싼다.
-// 압축은 Worker에서 하지 않는다 — Cloudflare 엣지가 클라이언트 Accept-Encoding에 맞춰 자동 압축하며,
-// Worker가 직접 gzip하면 엣지가 Accept-Encoding을 정규화(gzip, br)해 보내는 특성과 충돌한다.
-// Cache API에는 비압축 응답만 저장된다.
-for (const path of ['/api/tags', '/rss.xml', '/sitemap.xml', '/export.json', '/export.opml', '/tags/*']) {
-  app.use(path, etag());
+// 읽기 전용 공개 응답: Cache API(히트 시 바디 재해싱 없이 즉시 304) → ETag(미스 시 생성) 순으로 감싼다.
+// 압축은 Worker에서 하지 않는다 — Cloudflare 엣지가 클라이언트 Accept-Encoding에 맞춰 자동 압축한다.
+for (const path of ['/api/tags', '/api/posts/:id', '/rss.xml', '/sitemap.xml', '/export.json', '/export.opml', '/tags/*', '/og/*']) {
   app.use(path, edgeCache());
+  app.use(path, etag());
+}
+
+const sessionBypassCache = edgeCache({ bypassCookieNames: ['feedlog_session', 'feedlog_device'] });
+for (const path of ['/', '/p/:id']) {
+  app.use(path, sessionBypassCache);
+  app.use(path, etag());
 }
 
 app.route('/', publicRoutes);

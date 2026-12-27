@@ -90,19 +90,21 @@ describe('bookmark queries', () => {
   });
 
   it('adds only when post exists and bookmark is new', async () => {
-    const missing = makeDb((sql) => (sql.includes('FROM posts') ? {} : {}));
+    const missing = makeDb((sql) => {
+      if (sql.includes('INSERT OR IGNORE INTO bookmarks')) return { changes: 0 };
+      return {};
+    });
     await expect(addBookmark(missing, DEVICE, 'missing')).resolves.toBe('missing-post');
 
     const added = makeDb((sql) => {
-      if (sql.includes('FROM posts')) return { first: { id: 'p1' } };
-      if (sql.includes('FROM bookmarks')) return {};
+      if (sql.includes('INSERT OR IGNORE INTO bookmarks')) return { changes: 1 };
       return {};
     });
     await expect(addBookmark(added, DEVICE, 'p1')).resolves.toBe('added');
 
     const exists = makeDb((sql) => {
-      if (sql.includes('FROM posts')) return { first: { id: 'p1' } };
-      if (sql.includes('FROM bookmarks')) return { first: { post_id: 'p1' } };
+      if (sql.includes('INSERT OR IGNORE INTO bookmarks')) return { changes: 0 };
+      if (sql.includes('SELECT id FROM posts')) return { first: { id: 'p1' } };
       return {};
     });
     await expect(addBookmark(exists, DEVICE, 'p1')).resolves.toBe('exists');

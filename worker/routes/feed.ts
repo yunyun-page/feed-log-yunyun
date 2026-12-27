@@ -1,11 +1,12 @@
 import { Hono, type Context } from 'hono';
 import type { ExportPayload, PostType } from '../../shared/types.ts';
 import type { Env } from '../env.d.ts';
+import { scheduleWait } from '../lib/cache.ts';
 import { generateOpmlXml } from '../lib/export.ts';
-import { getArchiveStats, listAllPosts, listPosts } from '../lib/posts.ts';
+import { listAllPosts, listLinkPostsForOpml, listPosts } from '../lib/posts.ts';
 import { generateRssXml } from '../lib/rss.ts';
 import { generateSitemapXml } from '../lib/sitemap.ts';
-import { fetchRankedTags } from '../lib/tags.ts';
+import { getCachedTagsAndStats } from '../lib/tags.ts';
 import { getAppConfig } from './public.ts';
 
 export const feedRoutes = new Hono<{ Bindings: Env }>();
@@ -95,21 +96,24 @@ feedRoutes.get('/tags/:slug/rss.xml', async (c) => {
 
 feedRoutes.get('/export.json', async (c) => {
   const cfg = getAppConfig(c.env, c.req.url);
-  const [posts, tags, stats] = await Promise.all([
+  const [posts, { tags, stats }] = await Promise.all([
     listAllPosts(c.env.DB),
-    fetchRankedTags(c.env.DB),
-    getArchiveStats(c.env.DB),
+    getCachedTagsAndStats(c.env.DB, c.env.CACHE, (p) => scheduleWait(c, p)),
   ]);
+  const exportedAt = posts.reduce<string>((max, post) => {
+    const candidate = post.updatedAt || post.createdAt;
+    return candidate > max ? candidate : max;
+  }, '') || new Date(0).toISOString();
   const payload: ExportPayload = {
     version: 1,
-    exportedAt: new Date().toISOString(),
+    exportedAt,
     siteOrigin: cfg.siteOrigin,
     stats,
     tags,
     posts,
   };
-  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  return new Response(JSON.stringify(payload, null, 2), {
+  const stamp = exportedAt.slice(0, 10).replace(/-/g, '');
+  return new Response(JSON.stringify(payload), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Content-Disposition': `attachment; filename="feedlog-export-${stamp}.json"`,
@@ -120,7 +124,7 @@ feedRoutes.get('/export.json', async (c) => {
 
 feedRoutes.get('/export.opml', async (c) => {
   const cfg = getAppConfig(c.env, c.req.url);
-  const posts = await listAllPosts(c.env.DB);
+  const posts = await listLinkPostsForOpml(c.env.DB);
   const xml = generateOpmlXml(posts, cfg.siteOrigin);
   return new Response(xml, {
     headers: {
