@@ -5,8 +5,8 @@ import { normalizeExternalUrl, sha256Hex } from './urlClean.ts';
 const PREVIEW_TTL_SECONDS = 60 * 60 * 24; // 24시간
 const inflight = new Map<string, Promise<LinkPreview>>();
 
-function cacheKey(hash: string): string {
-  return `preview:v1:${hash}`;
+function isFallbackPreview(preview: LinkPreview): boolean {
+  return !preview.description && !preview.image && preview.title === preview.domain;
 }
 
 /**
@@ -20,7 +20,7 @@ export async function getCachedLinkPreview(
   const normalized = normalizeExternalUrl(rawUrl);
   validateExternalUrl(normalized);
   const hash = await sha256Hex(normalized);
-  const key = cacheKey(hash);
+  const key = `preview:v1:${hash}`;
 
   if (kv) {
     try {
@@ -28,8 +28,8 @@ export async function getCachedLinkPreview(
       if (cached && typeof cached.url === 'string' && typeof cached.title === 'string') {
         return cached;
       }
-    } catch {
-      // 캐시 장애 시 원본 fetch로 폴백
+    } catch (err) {
+      console.warn('linkPreview KV read failed:', err);
     }
   }
 
@@ -38,10 +38,12 @@ export async function getCachedLinkPreview(
 
   const task = (async () => {
     const preview = await fetchLinkPreview(normalized);
-    if (kv) {
+    if (kv && !isFallbackPreview(preview)) {
       const put = kv
         .put(key, JSON.stringify(preview), { expirationTtl: PREVIEW_TTL_SECONDS })
-        .catch(() => undefined);
+        .catch((err) => {
+          console.warn('linkPreview KV write failed:', err);
+        });
       if (waitUntil) waitUntil(put);
       else await put;
     }

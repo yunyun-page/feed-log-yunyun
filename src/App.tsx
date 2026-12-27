@@ -236,7 +236,6 @@ export function App() {
     revertPost,
     invalidatePublic,
   } = usePostMutations({
-    mediaOrigin,
     showToast,
     onPostUpdated: (post) => {
       setDetailPost((prev) => (prev && prev.id === post.id ? post : prev));

@@ -16,6 +16,14 @@ const httpUrlSchema = z
     { message: '링크 URL은 http/https 주소만 허용됩니다.' }
   );
 
+const mirroredImageSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^r2:og\/\d{4}\/\d{2}\/[a-zA-Z0-9_-]+\.(jpg|png|webp|gif|avif)$/,
+    '유효하지 않은 미러 이미지 경로입니다.'
+  );
+
 const nullableTrimmedString = (max: number, message: string) =>
   z
     .string()
@@ -40,7 +48,7 @@ export const savePostPayloadSchema = z
     linkUrl: httpUrlSchema.nullable().optional(),
     linkTitle: nullableTrimmedString(500, '링크 제목이 너무 깁니다.'),
     linkDescription: nullableTrimmedString(2000, '링크 설명이 너무 깁니다.'),
-    linkImage: httpUrlSchema.nullable().optional(),
+    linkImage: z.union([httpUrlSchema, mirroredImageSchema]).nullable().optional(),
     isPinned: z.boolean().optional(),
     allowDuplicate: z.boolean().optional(),
     tags: z.array(z.string()).max(50).optional(),
@@ -64,8 +72,6 @@ export const savePostPayloadSchema = z
       });
     }
   });
-
-export type SavePostPayloadInput = z.infer<typeof savePostPayloadSchema>;
 
 export const bookmarkPatchSchema = z.object({
   isRead: z.boolean(),

@@ -82,6 +82,13 @@ export class DuplicateLinkError extends Error {
   }
 }
 
+export class NotFoundError extends Error {
+  constructor(message = '요청한 항목을 찾을 수 없습니다.') {
+    super(message);
+    this.name = 'NotFoundError';
+  }
+}
+
 export function generateId(length = 12): string {
   return crypto.randomUUID().replace(/-/g, '').slice(0, length);
 }
@@ -547,7 +554,7 @@ export async function savePost(
       .bind(existingId)
       .first<{ id: string; linkImage: string | null }>();
     if (!existingRow) {
-      throw new Error('수정할 포스트를 찾을 수 없습니다.');
+      throw new NotFoundError('수정할 포스트를 찾을 수 없습니다.');
     }
   }
 

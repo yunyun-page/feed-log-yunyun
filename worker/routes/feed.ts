@@ -47,6 +47,7 @@ async function buildRssResponse(
     type: params.type,
     tag: params.tag ?? undefined,
     limit: params.limit,
+    includeStats: false,
   });
   const typeLabel = params.type === 'note' ? 'Note' : params.type === 'news' ? 'News' : null;
   const titleParts = ['FeedLog (@yunyun)'];

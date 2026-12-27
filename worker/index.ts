@@ -10,6 +10,14 @@ import { seoRoutes } from './routes/seo.ts';
 
 const app = new Hono<{ Bindings: Env }>();
 
+app.onError((err, c) => {
+  console.error(err);
+  if (c.req.path.startsWith('/api/')) {
+    return c.json({ error: '서버 내부 오류가 발생했습니다.' }, 500);
+  }
+  return c.text('Internal Server Error', 500);
+});
+
 app.use('*', securityHeaders());
 
 // 읽기 전용 공개 응답: ETag(조건부 304) → Cache API 순으로 감싼다.
@@ -31,8 +39,9 @@ app.all('/api/*', (c) => {
 });
 
 // SPA 셸을 200으로 서빙해야 하는 앱 라우트 (wrangler.jsonc의 run_worker_first와 함께 유지)
-const APP_ROUTE_PATHS = new Set(['/', '/admin', '/privacy', '/terms']);
-const APP_ROUTE_PREFIXES = ['/p/', '/admin/'];
+// '/'와 '/p/:id'는 상위 seoRoutes가 직접 처리하므로 중첩 '/p/a/b' 등은 404로 내려간다.
+const APP_ROUTE_PATHS = new Set(['/admin', '/privacy', '/terms']);
+const APP_ROUTE_PREFIXES = ['/admin/'];
 
 function isAppRoutePath(path: string): boolean {
   const normalized = path.length > 1 ? path.replace(/\/+$/, '') : path;

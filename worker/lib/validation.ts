@@ -1,3 +1,4 @@
+import { isMirroredImage } from '../../shared/media.ts';
 import type { PostType } from '../../shared/types.ts';
 import { savePostPayloadSchema } from '../../shared/schemas.ts';
 import { normalizeExternalUrl } from './urlClean.ts';
@@ -57,7 +58,11 @@ export function parseSavePayload(raw: unknown): ParseSaveResult {
   const data = parsed.data;
 
   const linkUrl = data.linkUrl ? normalizeExternalUrl(data.linkUrl) : null;
-  const linkImage = data.linkImage ? normalizeExternalUrl(data.linkImage) : null;
+  const linkImage = data.linkImage
+    ? isMirroredImage(data.linkImage)
+      ? data.linkImage
+      : normalizeExternalUrl(data.linkImage)
+    : null;
   const body = data.body ?? '';
 
   // linkDomain은 클라이언트 값을 신뢰하지 않고 linkUrl에서 서버가 직접 도출한다 (표시 위조 방지).

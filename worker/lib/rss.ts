@@ -4,7 +4,7 @@ import { escapeXml } from './escape.ts';
 function buildItemTitle(post: PostItem): string {
   if (post.title) return post.title;
   if (post.linkTitle) return `[News] ${post.linkTitle}`;
-  const firstLine = post.body.split('\n')[0]?.trim() ?? 'FeedLog Entry';
+  const firstLine = post.body.split('\n')[0]?.trim() || 'FeedLog Entry';
   return firstLine.length > 80 ? `${firstLine.slice(0, 77)}...` : firstLine;
 }
 
@@ -25,7 +25,16 @@ export interface RssOptions {
 
 export function generateRssXml(posts: PostItem[], siteOrigin: string, options: RssOptions = {}): string {
   const cleanOrigin = siteOrigin.replace(/\/+$/, '');
-  const nowRfc822 = new Date().toUTCString();
+  const latestTimestamp = posts.reduce<string>(
+    (max, post) => {
+      const candidate = post.updatedAt || post.createdAt;
+      return candidate > max ? candidate : max;
+    },
+    ''
+  );
+  const lastBuildDate = latestTimestamp
+    ? new Date(latestTimestamp).toUTCString()
+    : new Date(0).toUTCString();
   const title = options.title || 'FeedLog (@yunyun)';
   const description =
     options.description ||
@@ -58,7 +67,7 @@ export function generateRssXml(posts: PostItem[], siteOrigin: string, options: R
     <link>${escapeXml(cleanOrigin)}/</link>
     <description>${escapeXml(description)}</description>
     <language>ko</language>
-    <lastBuildDate>${escapeXml(nowRfc822)}</lastBuildDate>
+    <lastBuildDate>${escapeXml(lastBuildDate)}</lastBuildDate>
     <atom:link href="${escapeXml(`${cleanOrigin}${selfPath}`)}" rel="self" type="application/rss+xml" />
 ${itemsXml}
   </channel>

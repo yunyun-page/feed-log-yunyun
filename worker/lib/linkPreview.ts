@@ -126,35 +126,41 @@ export function extractMetadataFromHtml(html: string, baseUrl: URL): LinkPreview
   };
 }
 
+function buildFallbackPreview(url: URL): LinkPreview {
+  const domain = url.hostname.replace(/^www\./, '');
+  return {
+    url: url.toString(),
+    title: domain,
+    description: '',
+    image: '',
+    domain,
+  };
+}
+
 async function readLimitedText(response: Response): Promise<string> {
   if (!response.body) return '';
   const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
+  const decoder = new TextDecoder('utf-8');
+  let html = '';
   let total = 0;
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-    if (value) {
-      const remaining = MAX_HTML_BYTES - total;
-      if (remaining <= 0) break;
-      const slice = value.byteLength > remaining ? value.subarray(0, remaining) : value;
-      chunks.push(slice);
-      total += slice.byteLength;
-      if (total >= MAX_HTML_BYTES) {
-        await reader.cancel();
-        break;
-      }
+    if (!value) continue;
+    const remaining = MAX_HTML_BYTES - total;
+    if (remaining <= 0) break;
+    const slice = value.byteLength > remaining ? value.subarray(0, remaining) : value;
+    total += slice.byteLength;
+    html += decoder.decode(slice, { stream: total < MAX_HTML_BYTES });
+    if (/<\/head>/i.test(html) || total >= MAX_HTML_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      break;
     }
   }
 
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder('utf-8').decode(merged);
+  html += decoder.decode();
+  return html;
 }
 
 export async function fetchLinkPreview(rawUrl: string): Promise<LinkPreview> {
@@ -181,35 +187,17 @@ export async function fetchLinkPreview(rawUrl: string): Promise<LinkPreview> {
     }
 
     if (!res.ok) {
-      return {
-        url: currentUrl.toString(),
-        title: currentUrl.hostname.replace(/^www\./, ''),
-        description: '',
-        image: '',
-        domain: currentUrl.hostname.replace(/^www\./, ''),
-      };
+      return buildFallbackPreview(currentUrl);
     }
 
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
     if (!contentType.includes('text/html') && !contentType.includes('application/xhtml+xml')) {
-      return {
-        url: currentUrl.toString(),
-        title: currentUrl.hostname.replace(/^www\./, ''),
-        description: '',
-        image: '',
-        domain: currentUrl.hostname.replace(/^www\./, ''),
-      };
+      return buildFallbackPreview(currentUrl);
     }
 
     const html = await readLimitedText(res);
     return extractMetadataFromHtml(html, currentUrl);
   }
 
-  return {
-    url: currentUrl.toString(),
-    title: currentUrl.hostname.replace(/^www\./, ''),
-    description: '',
-    image: '',
-    domain: currentUrl.hostname.replace(/^www\./, ''),
-  };
+  return buildFallbackPreview(currentUrl);
 }

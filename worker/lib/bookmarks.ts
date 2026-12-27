@@ -1,5 +1,5 @@
 import type { BookmarkRecord, PostItem } from '../../shared/types.ts';
-import { parseCookieHeader } from './auth.ts';
+import { buildCookie, parseCookieHeader } from './auth.ts';
 
 export const DEVICE_COOKIE_NAME = 'feedlog_device';
 export const DEVICE_COOKIE_TTL_SECONDS = 60 * 60 * 24 * 365; // 1년
@@ -21,16 +21,12 @@ export function generateDeviceId(): string {
 }
 
 export function buildDeviceCookie(deviceId: string, requestUrl: string): string {
-  const isHttps = new URL(requestUrl).protocol === 'https:';
-  const parts = [
-    `${DEVICE_COOKIE_NAME}=${deviceId}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${DEVICE_COOKIE_TTL_SECONDS}`,
-  ];
-  if (isHttps) parts.push('Secure');
-  return parts.join('; ');
+  return buildCookie({
+    name: DEVICE_COOKIE_NAME,
+    value: deviceId,
+    maxAge: DEVICE_COOKIE_TTL_SECONDS,
+    requestUrl,
+  });
 }
 
 export async function listBookmarks(db: D1Database, deviceId: string): Promise<BookmarkRecord[]> {

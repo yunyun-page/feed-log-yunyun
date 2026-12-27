@@ -5,7 +5,6 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
-import { resolveLinkImageUrl } from '../../shared/media.ts';
 import type { BookmarksResponse, FeedResponse, PostItem } from '../../shared/types.ts';
 import { useI18n } from '../i18n.tsx';
 import {
@@ -69,14 +68,9 @@ function restoreCaches(client: QueryClient, snapshot: Snapshot | undefined): voi
 
 function postToSavePayload(
   post: PostItem,
-  mediaOrigin: string,
   allowDuplicate = true,
   includeMedia = false
 ): SavePostPayload {
-  let linkImage = post.linkImage;
-  if (linkImage?.startsWith('r2:')) {
-    linkImage = mediaOrigin ? resolveLinkImageUrl(linkImage, mediaOrigin, 'full') : null;
-  }
   return {
     type: post.type,
     title: post.title,
@@ -84,7 +78,7 @@ function postToSavePayload(
     linkUrl: post.linkUrl,
     linkTitle: post.linkTitle,
     linkDescription: post.linkDescription,
-    linkImage,
+    linkImage: post.linkImage,
     linkDomain: post.linkDomain,
     isPinned: post.isPinned,
     allowDuplicate,
@@ -96,7 +90,6 @@ function postToSavePayload(
 }
 
 interface UsePostMutationsOptions {
-  mediaOrigin: string;
   showToast: ShowToast;
   onPostUpdated?: (post: PostItem) => void;
   onPostDeleted?: (id: string) => void;
@@ -107,7 +100,6 @@ interface UsePostMutationsOptions {
  * 삭제/고정/수정 되돌리기를 TanStack Query 캐시 기준으로 처리한다.
  */
 export function usePostMutations({
-  mediaOrigin,
   showToast,
   onPostUpdated,
   onPostDeleted,
@@ -185,7 +177,7 @@ export function usePostMutations({
 
   async function restoreDeletedPost(post: PostItem) {
     try {
-      await createPost(postToSavePayload(post, mediaOrigin, true));
+      await createPost(postToSavePayload(post, true));
       showToast(t('toast.restored'), 'success');
       invalidatePublic();
     } catch (err) {
@@ -198,7 +190,7 @@ export function usePostMutations({
       try {
         const { item } = await updatePost(
           previous.id,
-          postToSavePayload(previous, mediaOrigin, true, true)
+          postToSavePayload(previous, true, true)
         );
         mapFeedCaches(queryClient, (post) => (post.id === item.id ? item : post));
         onPostUpdated?.(item);
@@ -208,7 +200,7 @@ export function usePostMutations({
         showToast(err instanceof Error ? err.message : '되돌리기 실패', 'error');
       }
     },
-    [invalidatePublic, mediaOrigin, onPostUpdated, queryClient, showToast, t]
+    [invalidatePublic, onPostUpdated, queryClient, showToast, t]
   );
 
   async function deletePostAction(post: PostItem): Promise<boolean> {

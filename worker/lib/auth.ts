@@ -8,7 +8,7 @@ const failedAttempts = new Map<string, { count: number; resetAt: number }>();
 const MAX_FAILED_ATTEMPTS = 10;
 const LOCK_WINDOW_MS = 10 * 60 * 1000;
 
-function toBase64Url(bytes: Uint8Array): string {
+export function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i++) {
     binary += String.fromCharCode(bytes[i]);
@@ -113,30 +113,40 @@ export async function isAdminAuthenticated(c: Context<{ Bindings: Env }>): Promi
   return verifySessionToken(token, secret);
 }
 
-export function buildSessionCookie(token: string, requestUrl: string): string {
-  const isHttps = new URL(requestUrl).protocol === 'https:';
+export function buildCookie(options: {
+  name: string;
+  value: string;
+  maxAge: number;
+  requestUrl: string;
+}): string {
+  const isHttps = new URL(options.requestUrl).protocol === 'https:';
   const parts = [
-    `${COOKIE_NAME}=${token}`,
+    `${options.name}=${options.value}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
-    `Max-Age=${SESSION_TTL_SECONDS}`,
+    `Max-Age=${options.maxAge}`,
   ];
   if (isHttps) parts.push('Secure');
   return parts.join('; ');
 }
 
+export function buildSessionCookie(token: string, requestUrl: string): string {
+  return buildCookie({
+    name: COOKIE_NAME,
+    value: token,
+    maxAge: SESSION_TTL_SECONDS,
+    requestUrl,
+  });
+}
+
 export function buildClearSessionCookie(requestUrl: string): string {
-  const isHttps = new URL(requestUrl).protocol === 'https:';
-  const parts = [
-    `${COOKIE_NAME}=`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    'Max-Age=0',
-  ];
-  if (isHttps) parts.push('Secure');
-  return parts.join('; ');
+  return buildCookie({
+    name: COOKIE_NAME,
+    value: '',
+    maxAge: 0,
+    requestUrl,
+  });
 }
 
 export function checkLoginRateLimit(ip: string): { allowed: boolean; retryAfterSec?: number } {
@@ -181,27 +191,37 @@ interface RateLimitEntry {
   resetAt: number;
 }
 
-async function readKvEntry(kv: KVNamespace, key: string): Promise<RateLimitEntry | null> {
+async function readKvEntry(
+  kv: KVNamespace,
+  key: string
+): Promise<{ ok: true; entry: RateLimitEntry | null } | { ok: false }> {
   try {
-    return await kv.get<RateLimitEntry>(key, 'json');
-  } catch {
-    return null;
+    return { ok: true, entry: await kv.get<RateLimitEntry>(key, 'json') };
+  } catch (err) {
+    console.error('login rate limit KV read failed:', err);
+    return { ok: false };
   }
 }
 
 export async function checkLoginRateLimitDistributed(
   ip: string,
   kv?: KVNamespace
-): Promise<{ allowed: boolean; retryAfterSec?: number }> {
+): Promise<{ allowed: boolean; retryAfterSec?: number; hasRecord?: boolean }> {
   if (!kv) return checkLoginRateLimit(ip);
-  const entry = await readKvEntry(kv, `${KV_RATE_PREFIX}${ip}`);
-  if (!entry) return { allowed: true };
+  const res = await readKvEntry(kv, `${KV_RATE_PREFIX}${ip}`);
+  if (!res.ok) return checkLoginRateLimit(ip);
+  const entry = res.entry;
+  if (!entry) return { allowed: true, hasRecord: false };
   const now = Date.now();
-  if (now > entry.resetAt) return { allowed: true };
+  if (now > entry.resetAt) return { allowed: true, hasRecord: true };
   if (entry.count >= MAX_FAILED_ATTEMPTS) {
-    return { allowed: false, retryAfterSec: Math.ceil((entry.resetAt - now) / 1000) };
+    return {
+      allowed: false,
+      retryAfterSec: Math.ceil((entry.resetAt - now) / 1000),
+      hasRecord: true,
+    };
   }
-  return { allowed: true };
+  return { allowed: true, hasRecord: true };
 }
 
 export async function recordLoginFailureDistributed(ip: string, kv?: KVNamespace): Promise<void> {
@@ -211,27 +231,36 @@ export async function recordLoginFailureDistributed(ip: string, kv?: KVNamespace
   }
   const key = `${KV_RATE_PREFIX}${ip}`;
   const now = Date.now();
-  const existing = await readKvEntry(kv, key);
+  const res = await readKvEntry(kv, key);
+  if (!res.ok) {
+    recordLoginFailure(ip);
+    return;
+  }
+  const existing = res.entry;
   const next: RateLimitEntry =
     !existing || now > existing.resetAt
       ? { count: 1, resetAt: now + LOCK_WINDOW_MS }
       : { count: existing.count + 1, resetAt: existing.resetAt };
-  const ttlSeconds = Math.max(1, Math.ceil((next.resetAt - now) / 1000));
+  // Cloudflare KV는 expirationTtl 최소 60초를 요구한다.
+  const ttlSeconds = Math.max(60, Math.ceil((next.resetAt - now) / 1000));
   try {
     await kv.put(key, JSON.stringify(next), { expirationTtl: ttlSeconds });
-  } catch {
-    // KV 장애 시에도 요청 흐름은 유지한다 (다음 요청에서 재시도).
+  } catch (err) {
+    console.error('login rate limit KV write failed:', err);
+    recordLoginFailure(ip);
   }
 }
 
-export async function clearLoginFailuresDistributed(ip: string, kv?: KVNamespace): Promise<void> {
-  if (!kv) {
-    clearLoginFailures(ip);
-    return;
-  }
+export async function clearLoginFailuresDistributed(
+  ip: string,
+  kv?: KVNamespace,
+  hadFailures = true
+): Promise<void> {
+  clearLoginFailures(ip);
+  if (!kv || !hadFailures) return;
   try {
     await kv.delete(`${KV_RATE_PREFIX}${ip}`);
-  } catch {
-    // ignore
+  } catch (err) {
+    console.error('login rate limit KV delete failed:', err);
   }
 }

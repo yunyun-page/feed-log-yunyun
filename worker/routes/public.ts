@@ -102,7 +102,7 @@ publicRoutes.get('/api/posts/:id', async (c) => {
 
 publicRoutes.post('/api/posts/:id/view', async (c) => {
   const id = c.req.param('id');
-  const secret = c.env.SESSION_SECRET || 'feedlog-view-fallback-secret';
+  const secret = c.env.SESSION_SECRET || new URL(c.req.url).origin;
   const ip = c.req.header('cf-connecting-ip') || 'local';
   const userAgent = c.req.header('user-agent') || '';
   const day = getViewDay();

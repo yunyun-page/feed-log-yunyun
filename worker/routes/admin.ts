@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { linkPreviewSchema } from '../../shared/schemas.ts';
 import type { Env } from '../env.d.ts';
 import {
@@ -17,10 +17,22 @@ import {
   deletePost,
   DuplicateLinkError,
   generateId,
+  NotFoundError,
   savePost,
   togglePostPin,
 } from '../lib/posts.ts';
 import { detectImageMime, parseSavePayload } from '../lib/validation.ts';
+
+async function parseJsonBody(
+  c: Context<{ Bindings: Env }>,
+  errorMessage = 'JSON 본문 파싱에 실패했습니다.'
+): Promise<{ ok: true; data: unknown } | { ok: false; response: Response }> {
+  try {
+    return { ok: true, data: await c.req.json() };
+  } catch {
+    return { ok: false, response: c.json({ error: errorMessage }, 400) };
+  }
+}
 
 const ALLOWED_IMAGE_MIME_TYPES: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -44,8 +56,10 @@ adminRoutes.post('/api/auth/login', async (c) => {
   const ip = c.req.header('cf-connecting-ip') || 'local';
   const limit = await checkLoginRateLimitDistributed(ip, c.env.CACHE);
   if (!limit.allowed) {
+    const retryAfter = limit.retryAfterSec ?? 60;
+    c.header('Retry-After', String(retryAfter));
     return c.json(
-      { error: `로그인 시도가 너무 많습니다. ${limit.retryAfterSec ?? 60}초 후 다시 시도하세요.` },
+      { error: `로그인 시도가 너무 많습니다. ${retryAfter}초 후 다시 시도하세요.` },
       429
     );
   }
@@ -56,12 +70,9 @@ adminRoutes.post('/api/auth/login', async (c) => {
     return c.json({ error: '서버에 어드민 비밀번호 또는 세션 시크릿이 설정되지 않았습니다.' }, 503);
   }
 
-  let body: { password?: string };
-  try {
-    body = await c.req.json<{ password?: string }>();
-  } catch {
-    return c.json({ error: '잘못된 요청 형식입니다.' }, 400);
-  }
+  const json = await parseJsonBody(c, '잘못된 요청 형식입니다.');
+  if (!json.ok) return json.response;
+  const body = (json.data && typeof json.data === 'object' ? json.data : {}) as { password?: string };
 
   const password = typeof body.password === 'string' ? body.password : '';
   if (!password) {
@@ -77,7 +88,7 @@ adminRoutes.post('/api/auth/login', async (c) => {
     return c.json({ error: '비밀번호가 일치하지 않습니다.' }, 401);
   }
 
-  await clearLoginFailuresDistributed(ip, c.env.CACHE);
+  await clearLoginFailuresDistributed(ip, c.env.CACHE, Boolean(limit.hasRecord));
   const token = await createSessionToken(sessionSecret);
   c.header('Set-Cookie', buildSessionCookie(token, c.req.url));
   c.header('Cache-Control', 'private, no-store');
@@ -99,13 +110,9 @@ adminRoutes.use('/api/admin/*', async (c, next) => {
 });
 
 adminRoutes.post('/api/admin/link-preview', async (c) => {
-  let raw: unknown;
-  try {
-    raw = await c.req.json();
-  } catch {
-    return c.json({ error: '잘못된 요청 형식입니다.' }, 400);
-  }
-  const parsed = linkPreviewSchema.safeParse(raw);
+  const json = await parseJsonBody(c, '잘못된 요청 형식입니다.');
+  if (!json.ok) return json.response;
+  const parsed = linkPreviewSchema.safeParse(json.data);
   if (!parsed.success) {
     return c.json({ error: parsed.error.issues[0]?.message || 'URL을 입력해 주세요.' }, 400);
   }
@@ -207,14 +214,10 @@ adminRoutes.delete('/api/admin/media/:id', async (c) => {
 });
 
 adminRoutes.post('/api/admin/posts', async (c) => {
-  let raw: unknown;
-  try {
-    raw = await c.req.json();
-  } catch {
-    return c.json({ error: 'JSON 본문 파싱에 실패했습니다.' }, 400);
-  }
+  const json = await parseJsonBody(c);
+  if (!json.ok) return json.response;
 
-  const parsed = parseSavePayload(raw);
+  const parsed = parseSavePayload(json.data);
   if (!parsed.ok) {
     return c.json({ error: parsed.error }, 400);
   }
@@ -239,14 +242,10 @@ adminRoutes.post('/api/admin/posts', async (c) => {
 });
 
 adminRoutes.patch('/api/admin/posts/:id', async (c) => {
-  let raw: unknown;
-  try {
-    raw = await c.req.json();
-  } catch {
-    return c.json({ error: 'JSON 본문 파싱에 실패했습니다.' }, 400);
-  }
+  const json = await parseJsonBody(c);
+  if (!json.ok) return json.response;
 
-  const parsed = parseSavePayload(raw);
+  const parsed = parseSavePayload(json.data);
   if (!parsed.ok) {
     return c.json({ error: parsed.error }, 400);
   }
@@ -262,11 +261,10 @@ adminRoutes.patch('/api/admin/posts/:id', async (c) => {
     if (err instanceof DuplicateLinkError) {
       return c.json({ error: err.message, duplicatePostId: err.duplicatePostId }, 409);
     }
-    console.error(err);
-    const message = err instanceof Error ? err.message : '';
-    if (message.includes('수정할 포스트를 찾을 수 없습니다')) {
+    if (err instanceof NotFoundError) {
       return c.json({ error: '포스트를 찾을 수 없습니다.' }, 404);
     }
+    console.error(err);
     return c.json({ error: '포스트 수정에 실패했습니다.' }, 500);
   }
 });
