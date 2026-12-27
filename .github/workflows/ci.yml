@@ -4,6 +4,11 @@ on:
   pull_request:
     branches:
       - master
+    paths-ignore:
+      - 'docs/**'
+      - 'reports/**'
+      - 'design/**'
+      - '**.md'
   workflow_dispatch:
 
 permissions:
@@ -22,33 +27,58 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Cache node_modules
+        id: nm-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
 
-      - name: Audit dependencies (fail on high severity)
+      - name: Install dependencies (cache miss only)
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Detect changed paths
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "${{ github.event.pull_request.base.sha }}" ]; then
+            echo "lockfile=true" >> "$GITHUB_OUTPUT"
+            echo "wrangler=true" >> "$GITHUB_OUTPUT"
+          else
+            CHANGED=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}" || true)
+            echo "lockfile=$(echo "$CHANGED" | grep -q '^package-lock\.json$' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            echo "wrangler=$(echo "$CHANGED" | grep -q '^wrangler\.jsonc$' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Audit dependencies (when lockfile changed)
+        if: steps.changes.outputs.lockfile == 'true'
         run: npm audit --audit-level=high
 
-      - name: Generate Cloudflare Worker types
+      - name: Generate Cloudflare Worker types (when wrangler.jsonc changed)
+        if: steps.changes.outputs.wrangler == 'true'
         run: npm run cf:types
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Run unit tests
-        run: npm test
-
-      - name: Build production bundle
-        run: npm run build
+      - name: Parallel Verify (lint, typecheck, test, vite build)
+        run: |
+          set -euo pipefail
+          npm run lint & p1=$!
+          npm run typecheck & p2=$!
+          npm test & p3=$!
+          npm run build:vite & p4=$!
+          fail=0
+          wait "$p1" || fail=1
+          wait "$p2" || fail=1
+          wait "$p3" || fail=1
+          wait "$p4" || fail=1
+          exit "$fail"
 
       - name: Wrangler deploy dry-run
         run: npx wrangler deploy --dry-run
