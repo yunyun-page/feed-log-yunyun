@@ -173,6 +173,7 @@ export function FeedPage({
           </div>
           <div className="feed-search-row">
             <SearchHeader
+              active={active}
               query={queryInput}
               onChangeQuery={setQueryInput}
               selectedTagName={selectedTagName}

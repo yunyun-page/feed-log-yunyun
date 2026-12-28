@@ -65,8 +65,8 @@ export function GlobalHeader({
             href="/"
             className="brand-lockup"
             draggable={false}
-            aria-label="FeedLog 홈으로 이동"
-            title="FeedLog 홈"
+            aria-label={t('header.homeLabel')}
+            title={t('header.homeLabel')}
             onClick={(e) => {
               e.preventDefault();
               onResetAll();
@@ -109,7 +109,7 @@ export function GlobalHeader({
             href="/rss.xml"
             target="_blank"
             rel="noopener noreferrer"
-            className="glass-btn icon-square-btn"
+            className="glass-btn icon-square-btn header-rss-btn"
             aria-label={t('header.rss')}
             title={t('header.rss')}
           >

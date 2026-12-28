@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { buildMediaUrl, resolveLinkImageUrl } from '../../shared/media.ts';
 import type { PostItem, PostMedia } from '../../shared/types.ts';
 import { useI18n } from '../i18n.tsx';
@@ -59,12 +59,23 @@ export function PostDetailPage({
   const { t } = useI18n();
   useEscape(!suspended, onClose);
   const linkImageSrc = resolveLinkImageUrl(post.linkImage, mediaOrigin, 'full');
+  const mainRef = useRef<HTMLElement>(null);
+  const themeLabel =
+    theme === 'light'
+      ? t('header.theme.dark')
+      : theme === 'dark'
+        ? t('header.theme.system')
+        : t('header.theme.light');
 
-  // 이전/다음 글로 이동하면 페이지 맨 위로 되돌린다
+  // 이전/다음 글로 이동하면 본문으로 포커스를 옮기고 페이지 맨 위로 되돌린다
   useEffect(() => {
+    mainRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
-    document.title = `${post.title || '제목 없는 기록'} — FeedLog (@yunyun)`;
-  }, [post.id, post.title]);
+  }, [post.id]);
+
+  useEffect(() => {
+    document.title = `${post.title || t('detail.untitled')} — FeedLog (@yunyun)`;
+  }, [post.title, t]);
 
   return (
     <div className="detail-page">
@@ -73,7 +84,7 @@ export function PostDetailPage({
           <button type="button" className="back-link" onClick={onClose}>
             <MaterialIcon name="arrow_back" size={18} />
             <span className="back-label back-label--long">{t('detail.back')}</span>
-            <span className="back-label back-label--short">피드</span>
+            <span className="back-label back-label--short">{t('detail.backShort')}</span>
           </button>
           <span className="header-divider detail-header-divider" aria-hidden="true" />
           <span className="detail-brand">
@@ -88,7 +99,7 @@ export function PostDetailPage({
               onClick={() => onToggleBookmark(post.id)}
               aria-pressed={isBookmarked}
               aria-label={isBookmarked ? t('detail.saved') : t('detail.save')}
-              title={isBookmarked ? '저장함에서 제거' : '저장함에 추가'}
+              title={isBookmarked ? t('detail.bookmarkRemove') : t('detail.bookmarkAdd')}
             >
               <MaterialIcon name={isBookmarked ? 'bookmark' : 'bookmark_border'} size={16} filled={isBookmarked} />
               <span className="detail-save-label">{isBookmarked ? t('detail.saved') : t('detail.save')}</span>
@@ -97,20 +108,8 @@ export function PostDetailPage({
               type="button"
               className="glass-btn icon-square-btn detail-theme-btn"
               onClick={onToggleTheme}
-              title={
-                theme === 'light'
-                  ? '다크 테마로 전환'
-                  : theme === 'dark'
-                    ? '시스템 테마로 전환'
-                    : '라이트 테마로 전환'
-              }
-              aria-label={
-                theme === 'light'
-                  ? '다크 테마로 전환'
-                  : theme === 'dark'
-                    ? '시스템 테마로 전환'
-                    : '라이트 테마로 전환'
-              }
+              title={themeLabel}
+              aria-label={themeLabel}
             >
               <MaterialIcon
                 name={theme === 'system' ? 'brightness_auto' : isDark ? 'light_mode' : 'dark_mode'}
@@ -121,7 +120,7 @@ export function PostDetailPage({
         </div>
       </header>
 
-      <main className="detail-article-wrap">
+      <main className="detail-article-wrap" ref={mainRef} tabIndex={-1}>
         <article className="detail-article">
           <header className="detail-article-head">
             <div className="detail-meta-row">
@@ -134,13 +133,13 @@ export function PostDetailPage({
                 </time>
                 <span className="feed-time">· {t('detail.reading', { n: estimateReadingMinutes(post.body) })}</span>
               </div>
-              <span className="feed-meta-views" title={`조회수 ${post.viewCount}`}>
+              <span className="feed-meta-views" title={t('feed.views', { n: post.viewCount })}>
                 <MaterialIcon name="visibility" size={16} />
                 <span>{formatCompactCount(post.viewCount)}</span>
               </span>
             </div>
 
-            {post.title && <h1 className="detail-title">{post.title}</h1>}
+            <h1 className="detail-title">{post.title || t('detail.untitled')}</h1>
 
             {post.tags.length > 0 && (
               <div className="detail-tags-row">
@@ -224,7 +223,7 @@ export function PostDetailPage({
                   type="button"
                   className="media-tile-btn"
                   onClick={() => onOpenMedia(post, post.media, idx)}
-                  aria-label={m.alt || `첨부 이미지 ${idx + 1} 크게 보기`}
+                  aria-label={m.alt || t('feed.attachmentImage', { n: idx + 1 })}
                 >
                   <img
                     src={buildMediaUrl(m.r2Key, m.mimeType, 'feed', mediaOrigin)}
@@ -255,11 +254,11 @@ export function PostDetailPage({
             </div>
 
             {(prevPost || nextPost) && onOpenPost && (
-              <nav className="post-nav" aria-label="이전 및 다음 글">
+              <nav className="post-nav" aria-label={t('detail.navLabel')}>
                 {prevPost ? (
                   <button type="button" className="post-nav-item" onClick={() => onOpenPost(prevPost)}>
                     <span className="post-nav-label">{t('detail.prev')} · {prevPost.type === 'note' ? 'Note' : 'News'}</span>
-                    <span className="post-nav-title">{prevPost.title || '제목 없는 기록'}</span>
+                    <span className="post-nav-title">{prevPost.title || t('detail.untitled')}</span>
                   </button>
                 ) : (
                   <span />
@@ -271,7 +270,7 @@ export function PostDetailPage({
                     onClick={() => onOpenPost(nextPost)}
                   >
                     <span className="post-nav-label">{t('detail.next')} · {nextPost.type === 'note' ? 'Note' : 'News'}</span>
-                    <span className="post-nav-title">{nextPost.title || '제목 없는 기록'}</span>
+                    <span className="post-nav-title">{nextPost.title || t('detail.untitled')}</span>
                   </button>
                 )}
               </nav>

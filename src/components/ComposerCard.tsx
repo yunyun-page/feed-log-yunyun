@@ -36,6 +36,7 @@ interface ComposerCardProps {
   layout?: 'inline' | 'compose-page';
   /** compose-page 상단 바의 "피드로 돌아가기" */
   onClose?: () => void;
+  onSubmittingChange?: (isSubmitting: boolean) => void;
 }
 
 const SOFT_BODY_LIMIT = 5000;
@@ -106,6 +107,7 @@ export function ComposerCard({
   onNotify,
   layout = 'inline',
   onClose,
+  onSubmittingChange,
 }: ComposerCardProps) {
   const isEdit = Boolean(initialPost);
   const isPageLayout = layout === 'compose-page';
@@ -341,6 +343,7 @@ export function ComposerCard({
     }
     setFieldError(null);
 
+    onSubmittingChange?.(true);
     setSubmitting(true);
     try {
       const payload = {
@@ -399,6 +402,7 @@ export function ComposerCard({
       onNotify(err instanceof Error ? err.message : '저장에 실패했습니다.', 'error');
     } finally {
       setSubmitting(false);
+      onSubmittingChange?.(false);
     }
   };
 

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, SVGProps } from 'react';
 
-interface MaterialIconProps {
+interface MaterialIconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   /** 아이콘 이름 (예: arrow_back, bookmark) */
   name: string;
   size?: number;
@@ -177,7 +177,7 @@ function renderIconPath(name: string, filled: boolean): ReactNode {
  * 인라인 SVG 아이콘 컴포넌트 (Google Material Symbols 300KB+ 외부 폰트 대체).
  * 기존 호출 인터페이스(name, size, filled, className)를 그대로 유지한다.
  */
-export function MaterialIcon({ name, size = 18, filled = false, className }: MaterialIconProps) {
+export function MaterialIcon({ name, size = 18, filled = false, className, ...props }: MaterialIconProps) {
   return (
     <svg
       width={size}
@@ -185,11 +185,13 @@ export function MaterialIcon({ name, size = 18, filled = false, className }: Mat
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.9}
+      strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className ? `ui-icon ${className}` : 'ui-icon'}
-      aria-hidden="true"
+      aria-hidden={props['aria-label'] ? undefined : true}
+      focusable="false"
+      {...props}
     >
       {renderIconPath(name, filled)}
     </svg>

@@ -10,7 +10,6 @@ export function FeedLogLogo() {
     <svg
       className="feedlog-logo"
       viewBox="0 0 128 32"
-      role="img"
       aria-hidden="true"
       focusable="false"
     >

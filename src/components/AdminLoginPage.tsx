@@ -28,7 +28,7 @@ export function AdminLoginPage({ isDark, theme, onToggleTheme, onSuccess, onClos
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password.trim()) return;
+    if (submitting || !password.trim()) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -99,7 +99,10 @@ export function AdminLoginPage({ isDark, theme, onToggleTheme, onSuccess, onClos
                   type={showPassword ? 'text' : 'password'}
                   className="glass-field"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setError(null);
+                  }}
                   placeholder="비밀번호 입력"
                   autoComplete="current-password"
                   autoFocus
@@ -127,7 +130,8 @@ export function AdminLoginPage({ isDark, theme, onToggleTheme, onSuccess, onClos
             <button
               type="submit"
               className="glass-btn-primary login-submit"
-              disabled={submitting || !password.trim()}
+              disabled={!password.trim()}
+              aria-disabled={submitting || !password.trim()}
             >
               {submitting ? '확인 중...' : '로그인'}
             </button>

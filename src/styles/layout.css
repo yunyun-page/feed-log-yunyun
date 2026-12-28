@@ -3,9 +3,9 @@
    ========================================================================== */
 /* 헤더·본문이 공유하는 쉘 너비/좌우 패딩. 레이아웃 상태(태그 패널 유무)와
    구간별로 그리드 총폭+패딩과 정확히 일치시켜 좌우 끝선이 어긋나지 않게 한다. */
-/* Stitch 메인 프레임: max-w-6xl(1152px) 단일 컬럼, 좌우 24px (모바일 16px) */
+/* Editorial Paper 프레임: 1120px 단일 컬럼, 좌우 24px (모바일 16px) */
 .app-shell {
-  --shell-max: 1152px;
+  --shell-max: 1120px;
   --shell-pad-x: var(--space-4);
   position: relative;
   z-index: 1;
@@ -71,10 +71,10 @@
 .feed-hero-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: var(--text-xl);
+  font-size: 36px;
   font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
+  line-height: 44px;
+  letter-spacing: -0.5px;
   color: var(--color-text-strong);
   text-wrap: balance;
 }
@@ -253,13 +253,15 @@
   gap: 6px;
   min-height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-control);
   background-color: var(--surface-content);
   color: var(--color-text-subtle);
   font-family: var(--font-sans);
-  font-size: var(--text-sm);
+  font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
   cursor: pointer;
   transition:
     background-color var(--dur-fast) ease,
@@ -294,12 +296,14 @@
   /* WCAG 2.5.5 권장 44px 터치 타겟 */
   min-height: 44px;
   padding: 4px 12px;
-  border: 1px solid var(--glass-border-subtle);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-control);
   background: var(--surface-content);
   color: var(--color-text-subtle);
-  font-size: var(--text-xs);
+  font-size: 12px;
   font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.25px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -331,6 +335,8 @@
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 400;
+  line-height: 16px;
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -338,8 +344,10 @@
   .feed-tab {
     min-height: 44px;
     padding: 8px 16px;
-    font-size: var(--text-sm);
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: 0;
   }
 
   .feed-tab-icon {
@@ -368,12 +376,14 @@
 .feed-sort-btn {
   min-height: 40px;
   padding: 8px 16px;
-  border: 1px solid var(--glass-border-subtle);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-control);
   background: var(--surface-content);
   color: var(--color-text-subtle);
-  font-size: var(--text-xs);
+  font-size: 12px;
   font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.25px;
   cursor: pointer;
   transition:
     background-color var(--dur-fast) ease,
@@ -403,8 +413,10 @@
   }
 
   .feed-sort-btn {
-    font-size: var(--text-sm);
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: 0;
   }
 }
 
@@ -634,8 +646,10 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-subtle);
-  font-size: var(--text-sm);
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
   cursor: pointer;
 }
 
@@ -729,6 +743,7 @@
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 500;
+  line-height: 16px;
   letter-spacing: 0.25px;
   color: var(--color-text-subtle);
 }
@@ -1057,7 +1072,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  animation: fadeInUp var(--dur-slow) var(--ease-out) backwards;
+  scroll-margin-top: calc(var(--global-header-height, 57px) + 80px);
+  animation: fadeIn var(--dur-base) var(--ease-out) backwards;
 }
 
 @media (min-width: 640px) {
@@ -1190,8 +1206,9 @@
 
 /* 대표(첫) 카드 — Stitch featured hero 카드 타이포 */
 .feed-card--featured .feed-card-title {
-  font-size: var(--text-display);
-  line-height: 1.22;
+  font-size: 26px;
+  line-height: 34px;
+  letter-spacing: -0.25px;
 }
 
 /* 제목은 실제 버튼 — 키보드로도 카드 상세를 열 수 있다. */
@@ -1649,8 +1666,10 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-hint);
-  font-size: var(--text-xs);
+  font-size: 12px;
   font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.25px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1745,6 +1764,14 @@
   gap: var(--space-3);
 }
 
+.state-card-alert {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .state-icon {
   width: 56px;
   height: 56px;
@@ -1776,6 +1803,7 @@
 }
 
 .state-title {
+  margin: 0;
   font-size: var(--text-md);
   font-weight: 800;
   color: var(--color-text-strong);
@@ -2006,7 +2034,6 @@
   max-height: 82dvh;
   border-radius: var(--radius-lg);
   object-fit: contain;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
 }
 
 .lightbox-caption {
@@ -2120,6 +2147,7 @@
   left: 50%;
   bottom: max(24px, env(safe-area-inset-bottom, 24px));
   z-index: 1400;
+  width: min(max-content, calc(100vw - 32px));
   padding: 10px 18px;
   border-radius: var(--radius-md);
   background: var(--toast-bg);
@@ -2127,12 +2155,25 @@
   font-size: 14px;
   font-weight: 700;
   backdrop-filter: blur(14px);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
   animation: toastSlideFade 2.4s ease forwards;
-  pointer-events: none;
+  transform: translateX(-50%);
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.toast-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.toast-pill:hover,
+.toast-pill:focus-within {
+  animation-play-state: paused;
 }
 
 .toast-pill--success {
@@ -2217,16 +2258,14 @@
     font-size: 20px;
   }
 
-  .feed-card--featured .feed-card-title {
-    font-size: 28px;
-  }
-
   .composer-title-field {
     font-size: 20px;
   }
 
   .feed-hero-title {
-    font-size: 20px;
+    font-size: 28px;
+    line-height: 36px;
+    letter-spacing: -0.25px;
   }
 
   .modal-panel {
@@ -2275,7 +2314,7 @@
 .detail-page,
 .login-page,
 .compose-page {
-  --shell-max: 1152px;
+  --shell-max: 1120px;
   --shell-pad-x: var(--space-4);
   position: relative;
   z-index: 1;
@@ -2302,8 +2341,10 @@
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text-subtle);
-  font-size: var(--text-sm);
+  font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
   cursor: pointer;
   flex-shrink: 0;
   transition:
@@ -2356,7 +2397,10 @@
 .header-compose-btn {
   min-height: 36px;
   padding: 0 14px;
-  font-size: var(--text-sm);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
   flex-shrink: 0;
 }
 
@@ -2444,12 +2488,14 @@
   gap: var(--space-1);
   min-height: 36px;
   padding: 8px 16px;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   background-color: var(--surface-content);
   color: var(--color-text-subtle);
-  font-size: var(--text-sm);
+  font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
   cursor: pointer;
   transition:
     background-color var(--dur-fast) ease,
@@ -2879,10 +2925,18 @@
 
 .compose-draft-btn {
   min-height: 40px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
 }
 
 .compose-publish-btn {
   min-height: 40px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
 }
 
 .publish-label--short {
@@ -2923,7 +2977,10 @@
   .compose-publish-btn {
     min-height: 36px;
     padding: 4px 16px;
-    font-size: var(--text-sm);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    letter-spacing: 0.25px;
   }
 
   .publish-label--long {
@@ -2979,8 +3036,10 @@
 
 .compose-type-label {
   font-family: var(--font-sans);
-  font-size: var(--text-sm);
+  font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
   color: var(--color-text-strong);
 }
 
@@ -2988,6 +3047,16 @@
   font-size: 14px;
   line-height: 22px;
   color: var(--color-text-subtle);
+}
+
+@media (max-width: 639px) {
+  .compose-type-label,
+  .composer-type-btn {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    letter-spacing: 0.25px;
+  }
 }
 
 .compose-type-switch--page {
@@ -3183,12 +3252,6 @@
 /* ==========================================================================
    고도화 (Track A/B/C) — ARIA Feed · 읽음 필터 · Undo 토스트 · 스켈레톤
    ========================================================================== */
-.feed-sort-controls {
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-}
-
 .feed-card:focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 3px;
@@ -3196,11 +3259,6 @@
 
 .feed-card--read {
   border-color: var(--glass-border-subtle);
-}
-
-.feed-list.is-stale {
-  opacity: 0.55;
-  transition: opacity var(--dur-fast) ease;
 }
 
 .feed-result-row {
@@ -3219,8 +3277,27 @@
 }
 
 .feed-stale-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--text-xs);
   color: var(--color-text-subtle);
+}
+
+.feed-stale-indicator::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--glass-border);
+  border-top-color: var(--brand-primary);
+  border-radius: 50%;
+  animation: feedStaleSpin 0.8s linear infinite;
+}
+
+@keyframes feedStaleSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .bookmark-read-filter {
@@ -3232,11 +3309,14 @@
 .bookmark-read-btn {
   min-height: 28px;
   padding: 2px 10px;
-  border: 1px solid var(--glass-border-subtle);
-  border-radius: 999px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
   background: var(--surface-content);
   color: var(--color-text-subtle);
-  font-size: var(--text-xs);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.25px;
   cursor: pointer;
 }
 
@@ -3269,11 +3349,10 @@
   justify-content: center;
 }
 
-.toast-pill--action {
-  pointer-events: auto;
-}
-
-.toast-action-btn {
+.toast-action-btn,
+.toast-close-btn {
+  position: relative;
+  flex: 0 0 auto;
   margin-left: 4px;
   padding: 4px 10px;
   min-height: 28px;
@@ -3286,7 +3365,23 @@
   cursor: pointer;
 }
 
-.toast-action-btn:hover {
+.toast-action-btn::after,
+.toast-close-btn::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+
+.toast-close-btn {
+  width: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toast-action-btn:hover,
+.toast-close-btn:hover {
   background: rgba(255, 255, 255, 0.12);
 }
 
@@ -3414,6 +3509,97 @@
   }
 }
 
+@media (max-width: 359px) {
+  .global-header .header-rss-btn {
+    display: none;
+  }
+
+  .topbar-actions {
+    gap: 4px;
+  }
+
+  .global-header .topbar-actions .icon-square-btn::after,
+  .global-header .topbar-actions .header-admin-link::after,
+  .global-header .topbar-actions .header-compose-btn::after {
+    inset: -4px 0;
+  }
+}
+
 .card-action-btn.is-read {
   color: var(--brand-primary);
+}
+
+/* ==========================================================================
+   WCAG 2.5.5 — 시각 크기는 유지하고 히트 영역만 44px로 확장
+   ========================================================================== */
+.global-header .icon-square-btn,
+.detail-page .icon-square-btn,
+.login-page .icon-square-btn,
+.header-admin-link,
+.header-compose-btn,
+.detail-save-btn,
+.composer-tag-remove,
+.compose-publish-btn {
+  position: relative;
+}
+
+.global-header .icon-square-btn::after,
+.detail-page .icon-square-btn::after,
+.login-page .icon-square-btn::after,
+.header-admin-link::after,
+.header-compose-btn::after,
+.detail-save-btn::after,
+.composer-tag-remove::after,
+.compose-publish-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.feed-sort-btn,
+.compose-draft-btn,
+.card-action-btn,
+.composer-md-btn,
+.bookmark-read-btn,
+.back-link {
+  position: relative;
+}
+
+.feed-sort-btn::after,
+.compose-draft-btn::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+
+.card-action-btn::after,
+.composer-md-btn::after,
+.bookmark-read-btn::after,
+.back-link::after {
+  content: "";
+  position: absolute;
+}
+
+.card-action-btn::after {
+  inset: -6px -2px;
+}
+
+.composer-md-btn::after {
+  inset: -6px -3px;
+}
+
+.bookmark-read-btn::after {
+  inset: -8px -2px;
+}
+
+.back-link::after {
+  inset: -8px;
+}
+
+.composer-media-del::after,
+.password-toggle-btn::after,
+.lightbox-nav::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
 }
