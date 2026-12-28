@@ -1,0 +1,51 @@
+{
+  "domain": "stack",
+  "stack": "react",
+  "query": "forms",
+  "file": "stacks/react.csv",
+  "count": 3,
+  "results": [
+    {
+      "Category": "Forms",
+      "Guideline": "Controlled components for forms",
+      "Description": "Use state to control form inputs",
+      "Do": "value + onChange for inputs",
+      "Don't": "Uncontrolled inputs with refs",
+      "Code Good": "<input value={val} onChange={setVal}>",
+      "Code Bad": "<input ref={inputRef}>",
+      "Severity": "Medium",
+      "Docs URL": "https://react.dev/reference/react-dom/components/input#controlling-an-input-with-a-state-variable",
+      "Applies To": "react 19.2.x",
+      "Status": "active",
+      "Verified At": "2026-08-13"
+    },
+    {
+      "Category": "Forms",
+      "Guideline": "Debounce rapid input changes",
+      "Description": "Debounce search/filter inputs",
+      "Do": "useDeferredValue or debounce for search",
+      "Don't": "Filter on every keystroke",
+      "Code Good": "useDeferredValue(searchTerm)",
+      "Code Bad": "useEffect filtering on every change",
+      "Severity": "Medium",
+      "Docs URL": "https://react.dev/reference/react/useDeferredValue",
+      "Applies To": "react 19.2.x",
+      "Status": "active",
+      "Verified At": "2026-08-13"
+    },
+    {
+      "Category": "Forms",
+      "Guideline": "Handle form submission properly",
+      "Description": "Prevent default and handle in submit handler",
+      "Do": "onSubmit with preventDefault",
+      "Don't": "onClick on submit button only",
+      "Code Good": "<form onSubmit={handleSubmit}>",
+      "Code Bad": "<button onClick={handleSubmit}>",
+      "Severity": "Medium",
+      "Docs URL": "",
+      "Applies To": "react 19.2.x",
+      "Status": "active",
+      "Verified At": "2026-08-13"
+    }
+  ]
+}

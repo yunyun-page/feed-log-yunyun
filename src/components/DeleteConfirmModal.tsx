@@ -63,7 +63,7 @@ export function DeleteConfirmModal({ deleting, onClose, onConfirm }: DeleteConfi
             onClick={() => {
               if (!deleting) onConfirm();
             }}
-            aria-disabled={deleting}
+            disabled={deleting}
           >
             {deleting ? '삭제 중...' : '삭제'}
           </button>

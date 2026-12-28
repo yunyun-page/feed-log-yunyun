@@ -1,0 +1,314 @@
+/**
+ * FeedLog semantic design tokens.
+ *
+ * Derived from the implemented knowledge-archive product and ui-ux-pro-max
+ * product/style/color/typography searches. Existing variable names remain
+ * compatible; new roles cover canvas, surface, foreground, primary, border,
+ * ring, overlay, status, and inverse content.
+ */
+
+:root {
+  /* Primitive palette: warm page, ink, book brown, and reading amber. */
+  --primitive-page: #fffbeb;
+  --primitive-ink: #0f172a;
+  --primitive-card: #ffffff;
+  --primitive-muted: #f6f6f6;
+  --primitive-muted-foreground: #475569;
+  --primitive-border: #e7e5e4;
+  --primitive-primary: #78716c;
+  --primitive-secondary: #92400e;
+  --primitive-accent: #d97706;
+  --primitive-danger: #dc2626;
+
+  /* Semantic color roles. */
+  --color-background: var(--primitive-page);
+  --color-foreground: var(--primitive-ink);
+  --color-card: var(--primitive-card);
+  --color-card-foreground: var(--primitive-ink);
+  --color-muted: var(--primitive-muted);
+  --color-muted-foreground: var(--primitive-muted-foreground);
+  --color-border: var(--primitive-border);
+  --color-primary: var(--primitive-primary);
+  --color-on-primary: #ffffff;
+  --color-on-primary-border: rgba(255, 255, 255, 0.35);
+  --color-secondary: var(--primitive-secondary);
+  --color-on-secondary: #ffffff;
+  --color-accent: var(--primitive-accent);
+  --color-on-accent: #000000;
+  --color-destructive: var(--primitive-danger);
+  --color-on-destructive: #ffffff;
+  --color-ring: var(--primitive-primary);
+
+  /* Brand and existing component aliases. */
+  --brand-primary: var(--color-primary);
+  --brand-primary-strong: var(--color-secondary);
+  --brand-secondary: var(--color-secondary);
+  --brand-gradient: linear-gradient(135deg, var(--color-secondary) 0%, var(--color-primary) 100%);
+  --brand-glow: rgba(120, 113, 108, 0.28);
+
+  --color-bg-base: var(--color-background);
+  --color-text-strong: var(--color-foreground);
+  --color-text-default: var(--color-foreground);
+  --color-text-subtle: var(--primitive-muted-foreground);
+  --color-text-hint: #64748b;
+
+  --orb-1: rgba(254, 243, 199, 0.55);
+  --orb-2: rgba(214, 211, 209, 0.25);
+  --orb-3: rgba(217, 119, 6, 0.05);
+  --orb-4: rgba(15, 23, 42, 0.05);
+
+  /* Flat surfaces and hairline borders. */
+  --surface-frame: var(--primitive-muted);
+  --surface-content: var(--primitive-card);
+  --surface-overlay: var(--primitive-card);
+  --surface-header: var(--primitive-card);
+
+  --glass-bg: var(--surface-content);
+  --glass-bg-subtle: var(--primitive-muted);
+  --glass-bg-hover: var(--primitive-muted);
+  --glass-bg-fallback: var(--primitive-card);
+  --glass-sheen: none;
+  --glass-border: #d6d3d1;
+  --glass-border-subtle: var(--primitive-border);
+  --glass-border-strong: rgba(120, 113, 108, 0.45);
+  --border-control: var(--primitive-primary);
+  --glass-highlight: none;
+  --glass-blur: none;
+  --glass-blur-heavy: none;
+  --glass-shadow: none;
+  --glass-shadow-modal: 0 20px 25px rgba(15, 23, 42, 0.15);
+  --blur-subtle: 6px;
+  --blur-modal: 10px;
+  --blur-overlay: 14px;
+  --blur-ambient: 76px;
+  --blur-ambient-mobile: 62px;
+
+  --glass-input-bg: var(--primitive-card);
+  --glass-input-border: var(--border-control);
+  --glass-badge-bg: #fef3c7;
+  --glass-badge-border: rgba(146, 64, 14, 0.28);
+  --glass-badge-text: var(--primitive-secondary);
+
+  --note-badge-bg: #fef3c7;
+  --note-badge-border: rgba(146, 64, 14, 0.25);
+  --note-badge-text: var(--primitive-secondary);
+  --news-badge-bg: #e7e5e4;
+  --news-badge-border: #a8a29e;
+  --news-badge-text: #44403c;
+
+  --glass-btn-bg: var(--primitive-card);
+  --glass-btn-border: var(--border-control);
+  --glass-btn-text: var(--color-foreground);
+
+  --pill-active-bg: var(--color-primary);
+  --pill-active-text: var(--color-on-primary);
+  --mark-bg: rgba(217, 119, 6, 0.18);
+  --mark-text: var(--primitive-secondary);
+  --focus-ring: 0 0 0 3px rgba(120, 113, 108, 0.35);
+
+  /* Status roles. */
+  --color-danger: var(--primitive-danger);
+  --color-danger-bg: rgba(220, 38, 38, 0.08);
+  --color-success: #15803d;
+  --color-success-bg: rgba(21, 128, 61, 0.08);
+  --color-warning: #b45309;
+  --color-warning-bg: rgba(180, 83, 9, 0.08);
+  --color-warning-border: rgba(180, 83, 9, 0.45);
+  --color-info: #1d4ed8;
+  --color-info-bg: rgba(29, 78, 216, 0.08);
+
+  /* Overlay and inverse content. */
+  --dim: rgba(15, 23, 42, 0.45);
+  --overlay-backdrop: rgba(2, 6, 23, 0.86);
+  --overlay-bg: rgba(15, 23, 42, 0.78);
+  --overlay-bg-strong: rgba(15, 23, 42, 0.86);
+  --overlay-bg-hover: rgba(15, 23, 42, 0.92);
+  --overlay-text: #ffffff;
+  --overlay-text-strong: #f8fafc;
+  --overlay-text-muted: rgba(248, 250, 252, 0.86);
+  --overlay-text-subtle: rgba(248, 250, 252, 0.92);
+  --overlay-placeholder: rgba(255, 255, 255, 0.65);
+  --overlay-border: rgba(255, 255, 255, 0.28);
+  --overlay-border-strong: rgba(255, 255, 255, 0.35);
+  --overlay-border-subtle: rgba(255, 255, 255, 0.2);
+  --overlay-hover: rgba(255, 255, 255, 0.12);
+  --overlay-info-border: rgba(255, 255, 255, 0.14);
+
+  --toast-bg: #0f172a;
+  --toast-text: #fffbeb;
+  --toast-success-border: rgba(155, 196, 175, 0.4);
+  --toast-error-border: rgba(216, 161, 168, 0.42);
+  --toast-info-border: rgba(255, 255, 255, 0.14);
+  --toast-success: #9bc4af;
+  --toast-error: #d8a1a8;
+  --toast-info: #cfc9c0;
+
+  --skeleton-base: #e7e5e4;
+  --skeleton-shine: #f6f6f6;
+
+  /* Academic/Research typography with Korean fallbacks. */
+  --font-sans:
+    "Atkinson Hyperlegible", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+    system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-serif: "Crimson Pro", "Noto Serif KR", "Pretendard Variable", serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-card: var(--radius-md);
+  --radius-panel: var(--radius-xl);
+  --radius-control: 8px;
+  --radius-full: 9999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+  --space-9: 64px;
+  --state-error-margin: 15vh;
+  --state-error-max-width: 420px;
+
+  --text-body: 14px;
+  --text-body-lg: 16px;
+  --text-detail: 28px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-md: 17px;
+  --text-lg: 20px;
+  --text-xl: 26px;
+  --text-display: 36px;
+  --leading-body: 22px;
+  --leading-body-lg: 26px;
+  --leading-label: 16px;
+  --leading-label-lg: 20px;
+  --leading-headline: 28px;
+  --leading-headline-lg: 34px;
+  --leading-display: 36px;
+  --leading-display-lg: 44px;
+  --leading-tight: 1.3;
+  --leading-normal: 1.55;
+  --leading-relaxed: 1.7;
+
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+
+  /* Semantic aliases for documentation and future components. */
+  --ds-color-canvas: var(--color-background);
+  --ds-color-surface: var(--surface-content);
+  --ds-color-text: var(--color-foreground);
+  --ds-color-muted: var(--color-muted-foreground);
+  --ds-color-accent: var(--color-accent);
+  --ds-color-border: var(--color-border);
+  --ds-color-note: var(--note-badge-text);
+  --ds-color-news: var(--news-badge-text);
+  --ds-font-heading: var(--font-serif);
+  --ds-font-body: var(--font-sans);
+  --ds-font-meta: var(--font-mono);
+}
+
+:root[data-theme="dark"] {
+  --primitive-page: #1d100c;
+  --primitive-ink: #f7ddd6;
+  --primitive-card: #261814;
+  --primitive-muted: #352722;
+  --primitive-muted-foreground: #e1bfb5;
+  --primitive-border: #59413a;
+  --primitive-primary: #d6d3d1;
+  --primitive-secondary: #fcd34d;
+  --primitive-accent: #fcd34d;
+  --primitive-danger: #ffb4ab;
+
+  --color-background: var(--primitive-page);
+  --color-foreground: var(--primitive-ink);
+  --color-card: var(--primitive-card);
+  --color-card-foreground: var(--primitive-ink);
+  --color-muted: var(--primitive-muted);
+  --color-muted-foreground: var(--primitive-muted-foreground);
+  --color-border: var(--primitive-border);
+  --color-primary: var(--primitive-primary);
+  --color-on-primary: #1c1917;
+  --color-on-primary-border: rgba(0, 0, 0, 0.2);
+  --color-secondary: var(--primitive-secondary);
+  --color-on-secondary: #000000;
+  --color-accent: var(--primitive-accent);
+  --color-on-accent: #000000;
+  --color-destructive: var(--primitive-danger);
+  --color-on-destructive: #690005;
+  --color-ring: var(--primitive-primary);
+
+  --brand-primary: var(--color-primary);
+  --brand-primary-strong: var(--primitive-primary);
+  --brand-secondary: var(--color-secondary);
+  --brand-gradient: linear-gradient(135deg, var(--color-secondary) 0%, var(--primitive-primary) 100%);
+  --brand-glow: rgba(214, 211, 209, 0.3);
+
+  --color-bg-base: var(--color-background);
+  --color-text-strong: var(--color-foreground);
+  --color-text-default: var(--color-foreground);
+  --color-text-subtle: var(--primitive-muted-foreground);
+  --color-text-hint: #a88a81;
+
+  --orb-1: rgba(252, 211, 77, 0.08);
+  --orb-2: rgba(214, 211, 209, 0.08);
+  --orb-3: rgba(252, 211, 77, 0.05);
+  --orb-4: rgba(147, 197, 253, 0.05);
+
+  --surface-frame: var(--primitive-page);
+  --surface-content: var(--primitive-card);
+  --surface-overlay: #2a1c18;
+  --surface-header: #170b08;
+
+  --glass-bg: var(--surface-content);
+  --glass-bg-subtle: var(--primitive-card);
+  --glass-bg-hover: #2a1c18;
+  --glass-bg-fallback: #2a1c18;
+  --glass-border: var(--primitive-border);
+  --glass-border-subtle: var(--primitive-border);
+  --glass-border-strong: rgba(214, 211, 209, 0.4);
+  --border-control: #a88a81;
+  --glass-shadow-modal: 0 20px 25px rgba(0, 0, 0, 0.55);
+
+  --glass-input-bg: var(--primitive-card);
+  --glass-badge-bg: rgba(252, 211, 77, 0.12);
+  --glass-badge-border: rgba(252, 211, 77, 0.3);
+  --glass-badge-text: var(--primitive-secondary);
+
+  --note-badge-bg: rgba(252, 211, 77, 0.12);
+  --note-badge-border: rgba(252, 211, 77, 0.3);
+  --note-badge-text: var(--primitive-secondary);
+  --news-badge-bg: rgba(214, 211, 209, 0.12);
+  --news-badge-border: rgba(214, 211, 209, 0.3);
+  --news-badge-text: var(--primitive-primary);
+
+  --glass-btn-bg: var(--primitive-card);
+  --glass-btn-text: var(--color-foreground);
+
+  --mark-bg: rgba(252, 211, 77, 0.22);
+  --mark-text: #fef3c7;
+  --focus-ring: 0 0 0 3px rgba(214, 211, 209, 0.4);
+
+  --color-danger-bg: rgba(255, 180, 171, 0.12);
+  --color-success: #86efac;
+  --color-success-bg: rgba(134, 239, 172, 0.12);
+  --color-warning: #fcd34d;
+  --color-warning-bg: rgba(252, 211, 77, 0.12);
+  --color-warning-border: rgba(252, 211, 77, 0.45);
+  --color-info: #93c5fd;
+  --color-info-bg: rgba(147, 197, 253, 0.12);
+
+  --dim: rgba(0, 0, 0, 0.65);
+  --toast-bg: #0f172a;
+  --toast-text: #fffbeb;
+  --skeleton-base: #352722;
+  --skeleton-shine: #463631;
+}

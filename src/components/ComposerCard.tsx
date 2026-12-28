@@ -566,7 +566,7 @@ export function ComposerCard({
       <form className="compose-page" onSubmit={handleSubmit}>
         <header className="compose-page-header">
           <div className="compose-page-header-inner">
-            <button type="button" className="back-link" onClick={onClose}>
+            <button type="button" className="back-link" onClick={onClose} disabled={submitting || uploadingMedia}>
               <MaterialIcon name="arrow_back" size={18} />
               <span className="back-label back-label--long">피드로 돌아가기</span>
               <span className="back-label back-label--short">피드</span>
@@ -1132,7 +1132,7 @@ export function ComposerCard({
 
         <div className="composer-submit-row">
           {onCancel && (
-            <button type="button" className="glass-btn" onClick={onCancel}>
+            <button type="button" className="glass-btn" onClick={onCancel} disabled={submitting || uploadingMedia}>
               취소
             </button>
           )}

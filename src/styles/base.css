@@ -25,9 +25,9 @@ body {
   min-width: 320px;
   min-height: 100dvh;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 400;
-  line-height: 22px;
+  line-height: var(--leading-body);
   word-break: keep-all;
   overflow-wrap: break-word;
   letter-spacing: 0;
@@ -48,6 +48,19 @@ select {
   font-family: inherit;
 }
 
+a,
+button,
+[role='button'],
+[role='tab'],
+[role='link'] {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
 /* 접근성 유틸 */
 .sr-only {
   position: absolute;
@@ -66,10 +79,10 @@ select {
   top: 8px;
   left: 8px;
   z-index: 2000;
-  padding: 10px 16px;
+  padding: 10px var(--space-4);
   border-radius: var(--radius-md);
   background: var(--brand-gradient);
-  color: #fff;
+  color: var(--color-on-primary);
   font-size: var(--text-sm);
   font-weight: 700;
   text-decoration: none;
@@ -105,8 +118,8 @@ select {
 
 .ambient-orb {
   position: absolute;
-  border-radius: 9999px;
-  filter: blur(76px);
+  border-radius: var(--radius-full);
+  filter: blur(var(--blur-ambient));
   opacity: 0.98;
 }
 
@@ -144,7 +157,7 @@ select {
 
 @media (max-width: 900px) {
   .ambient-orb {
-    filter: blur(62px);
+    filter: blur(var(--blur-ambient-mobile));
     opacity: 0.9;
   }
 
@@ -232,10 +245,10 @@ select {
   gap: 6px;
   min-height: 44px;
   padding: 0 18px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid var(--color-on-primary-border);
   border-radius: var(--radius-control);
   background: var(--brand-gradient);
-  color: #ffffff;
+  color: var(--color-on-primary);
   font-size: var(--text-base);
   font-weight: 700;
   cursor: pointer;
@@ -261,6 +274,10 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
+summary:focus-visible,
+[role='button']:focus-visible,
+[role='tab']:focus-visible,
+[role='link']:focus-visible,
 [tabindex]:not([tabindex='-1']):focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
@@ -283,7 +300,7 @@ select:focus-visible,
 mark {
   background-color: var(--mark-bg);
   color: var(--mark-text);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0 2px;
   font-weight: inherit;
 }
@@ -299,6 +316,14 @@ mark {
 
 /* 모션 민감 사용자 */
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
   html {
     scroll-behavior: auto;
   }

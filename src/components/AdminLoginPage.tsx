@@ -24,7 +24,7 @@ export function AdminLoginPage({ isDark, theme, onToggleTheme, onSuccess, onClos
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEscape(true, onClose);
+  useEscape(!submitting, onClose);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,7 +45,7 @@ export function AdminLoginPage({ isDark, theme, onToggleTheme, onSuccess, onClos
     <div className="login-page">
       <header className="login-page-header">
         <div className="login-page-header-inner">
-          <button type="button" className="back-link" onClick={onClose}>
+          <button type="button" className="back-link" onClick={onClose} disabled={submitting}>
             <MaterialIcon name="arrow_back" size={18} />
             <span className="back-label back-label--long">피드로 돌아가기</span>
             <span className="back-label back-label--short">피드</span>
@@ -130,8 +130,7 @@ export function AdminLoginPage({ isDark, theme, onToggleTheme, onSuccess, onClos
             <button
               type="submit"
               className="glass-btn-primary login-submit"
-              disabled={!password.trim()}
-              aria-disabled={submitting || !password.trim()}
+              disabled={submitting || !password.trim()}
             >
               {submitting ? '확인 중...' : '로그인'}
             </button>
@@ -144,7 +143,7 @@ export function AdminLoginPage({ isDark, theme, onToggleTheme, onSuccess, onClos
               <span aria-hidden="true">·</span>
               <a href="/terms">이용약관</a>
             </span>
-            <button type="button" className="sidebar-reset-link" onClick={onClose}>
+            <button type="button" className="sidebar-reset-link" onClick={onClose} disabled={submitting}>
               공개 아카이브 보기
             </button>
           </footer>

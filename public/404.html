@@ -9,18 +9,20 @@
     <style>
       :root {
         color-scheme: light dark;
-        --bg: #fff8f6;
-        --fg: #261814;
-        --muted: #59413a;
-        --accent: #9b2f00;
-        --border: #e1bfb5;
+        --bg: #fffbeb;
+        --fg: #0f172a;
+        --muted: #475569;
+        --accent: #78716c;
+        --on-accent: #ffffff;
+        --border: #d6d3d1;
       }
       @media (prefers-color-scheme: dark) {
         :root {
           --bg: #1d100c;
           --fg: #f7ddd6;
           --muted: #e1bfb5;
-          --accent: #ffb59d;
+          --accent: #d6d3d1;
+          --on-accent: #1c1917;
           --border: #59413a;
         }
       }
@@ -31,8 +33,9 @@
         place-items: center;
         background: var(--bg);
         color: var(--fg);
-        font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
-          "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+        font-family: "Atkinson Hyperlegible", "Pretendard Variable", Pretendard, -apple-system,
+          BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR",
+          sans-serif;
         word-break: keep-all;
         line-height: 1.6;
       }
@@ -42,7 +45,7 @@
         text-align: center;
       }
       .code {
-        font-family: ui-monospace, "Spline Sans Mono", Menlo, Consolas, monospace;
+        font-family: "Spline Sans Mono", ui-monospace, Menlo, Consolas, monospace;
         font-size: 13px;
         letter-spacing: 0.2em;
         color: var(--muted);
@@ -73,11 +76,12 @@
         color: var(--fg);
         text-decoration: none;
         font-weight: 600;
+        cursor: pointer;
       }
       a.primary {
         background: var(--accent);
         border-color: var(--accent);
-        color: #fff;
+        color: var(--on-accent);
       }
       a:focus-visible {
         outline: 2px solid var(--accent);

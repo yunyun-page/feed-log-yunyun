@@ -1,0 +1,108 @@
+{
+  "design_system": {
+    "project_name": "feed-log-yunyun",
+    "category": "News/Media Platform",
+    "pattern": {
+      "name": "Hero-Centric Design",
+      "sections": "Full-bleed Hero (headline + visual) > Single value prop strip > Key benefit or proof > Primary CTA",
+      "cta_placement": "Hero dominant (center/bottom) + Sticky nav CTA",
+      "color_strategy": "Hero: High-impact visual. Minimal text. Verify CTA label text against the button fill at 4.5:1 minimum; use 7:1 only for an explicit AAA normal-text target.",
+      "conversion": "One primary CTA. Let the hero dominate the initial viewport without hiding the next content cue. Use a static hero and non-pulsing CTA when reduced motion is requested; provide video controls. Pause hero media offscreen/hidden and keep the final hero message and CTA static under reduced motion."
+    },
+    "style": {
+      "id": "minimalism-and-swiss-style",
+      "name": "Minimalism & Swiss Style",
+      "type": "General",
+      "effects": "Subtle hover (200-250ms), smooth transitions, sharp shadows if any, clear type hierarchy, fast loading",
+      "keywords": "Clean, simple, spacious, functional, white space, high contrast, geometric, sans-serif, grid-based, essential",
+      "best_for": "Enterprise apps, dashboards, documentation sites, SaaS platforms, professional tools",
+      "performance": "cost:low|drivers:none",
+      "accessibility": "risk:low|requires:contrast-text-4.5,keyboard,visible-focus,reduced-motion",
+      "light_mode": "supported",
+      "dark_mode": "supported"
+    },
+    "colors": {
+      "primary": "#DC2626",
+      "on_primary": "#FFFFFF",
+      "secondary": "#EF4444",
+      "on_secondary": "#000000",
+      "accent": "#1E40AF",
+      "on_accent": "#FFFFFF",
+      "background": "#FEF2F2",
+      "foreground": "#450A0A",
+      "card": "#FFFFFF",
+      "card_foreground": "#450A0A",
+      "muted": "#F0EDF1",
+      "muted_foreground": "#475569",
+      "border": "#FECACA",
+      "destructive": "#DC2626",
+      "on_destructive": "#FFFFFF",
+      "ring": "#DC2626",
+      "notes": "Breaking red + link blue",
+      "cta": "#1E40AF",
+      "text": "#450A0A",
+      "on_cta": "#FFFFFF"
+    },
+    "typography": {
+      "heading": "Atkinson Hyperlegible",
+      "body": "Atkinson Hyperlegible",
+      "mood": "accessible, readable, inclusive, WCAG, dyslexia-friendly, clear",
+      "best_for": "Accessibility-critical sites, government, healthcare, inclusive design",
+      "google_fonts_url": "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap",
+      "css_import": "@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap');"
+    },
+    "key_effects": "Subtle hover (200-250ms), smooth transitions, sharp shadows if any, clear type hierarchy, fast loading",
+    "anti_patterns": "Cluttered layout + Slow loading",
+    "decision_rules": {
+      "must_have": [
+        "constraint:mobile-first-reading",
+        "constraint:category-navigation"
+      ]
+    },
+    "activated_rules": [
+      {
+        "condition": "must_have",
+        "actions": [
+          "constraint:mobile-first-reading",
+          "constraint:category-navigation"
+        ]
+      }
+    ],
+    "constraints": [
+      "mobile-first-reading",
+      "category-navigation"
+    ],
+    "reasoning_default": false,
+    "source_identities": {
+      "product": "News/Media Platform",
+      "reasoning": "News/Media Platform",
+      "style": "minimalism-and-swiss-style",
+      "color": "News/Media Platform",
+      "typography": "Accessibility First",
+      "landing": "Hero-Centric Design"
+    },
+    "source_derivations": {
+      "color_mode": null
+    },
+    "severity": "HIGH",
+    "dials": {
+      "variance": null,
+      "variance_label": null,
+      "motion": null,
+      "motion_label": null,
+      "density": null,
+      "density_label": null
+    },
+    "motion_snippet": {},
+    "spacing_scale": null
+  },
+  "persistence": {
+    "status": "success",
+    "design_system_dir": "C:\\Users\\qqeew\\Projects\\feed-log-yunyun\\design-system\\feed-log-yunyun",
+    "master_file": "C:\\Users\\qqeew\\Projects\\feed-log-yunyun\\design-system\\feed-log-yunyun\\MASTER.md",
+    "created_files": [
+      "C:\\Users\\qqeew\\Projects\\feed-log-yunyun\\design-system\\feed-log-yunyun\\MASTER.md",
+      "C:\\Users\\qqeew\\Projects\\feed-log-yunyun\\design-system\\feed-log-yunyun\\pages\\feed.md"
+    ]
+  }
+}

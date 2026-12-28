@@ -40,7 +40,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render() {
     if (this.state.hasError) {
       return (
-        <main className="glass-panel state-card" style={{ margin: '15vh auto', maxWidth: 420 }}>
+        <main className="glass-panel state-card state-card--error">
           <div ref={this.alertRef} className="state-card-alert" role="alert" tabIndex={-1}>
             <h1 className="state-title">화면을 표시하지 못했습니다</h1>
             <div className="state-desc">일시적인 오류가 발생했습니다. 다시 시도해 주세요.</div>
