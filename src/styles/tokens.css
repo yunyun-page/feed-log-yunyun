@@ -20,7 +20,7 @@
   --color-text-strong: #261814;
   --color-text-default: #261814;
   --color-text-subtle: #59413a;
-  --color-text-hint: #8d7168;
+  --color-text-hint: #6e5249;
 
   /* 캔버스 & 앰비언트 배경 오브 — 종이 위에 거의 숨는 낮은 명도 틴트만 남긴다 */
   --color-bg-base: #fff8f6;
@@ -45,6 +45,7 @@
   --glass-border: #e1bfb5;
   --glass-border-subtle: #e1bfb5;
   --glass-border-strong: rgba(155, 47, 0, 0.45);
+  --border-control: #8d7168;
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.4);
 
   /* 블러/섀도 제거 — 계층은 톤 스테핑으로만 구분한다 (모달만 분리용 그림자 유지) */
@@ -55,7 +56,7 @@
 
   /* 인풋 & 타입/태그 배지 */
   --glass-input-bg: #ffffff;
-  --glass-input-border: #e1bfb5;
+  --glass-input-border: var(--border-control);
   --glass-badge-bg: #ffe9e3;
   --glass-badge-border: rgba(155, 47, 0, 0.28);
   --glass-badge-text: #9b2f00;
@@ -71,7 +72,7 @@
 
   /* 버튼 */
   --glass-btn-bg: #ffffff;
-  --glass-btn-border: #e1bfb5;
+  --glass-btn-border: var(--border-control);
   --glass-btn-text: #261814;
 
   /* 필터 알약 활성 상태 (Stitch tabs-with-icon) */
@@ -178,6 +179,7 @@
   --glass-border: #59413a;
   --glass-border-subtle: #59413a;
   --glass-border-strong: rgba(255, 181, 157, 0.4);
+  --border-control: #a88a81;
   --glass-highlight: inset 0 1px 0 rgba(255, 237, 232, 0.06);
 
   --glass-blur: none;
@@ -186,7 +188,7 @@
   --glass-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55);
 
   --glass-input-bg: #261814;
-  --glass-input-border: #59413a;
+  --glass-input-border: var(--border-control);
   --glass-badge-bg: rgba(255, 181, 157, 0.12);
   --glass-badge-border: rgba(255, 181, 157, 0.3);
   --glass-badge-text: #ffb59d;
@@ -200,7 +202,7 @@
   --news-badge-text: #adc8f5;
 
   --glass-btn-bg: #261814;
-  --glass-btn-border: #59413a;
+  --glass-btn-border: var(--border-control);
   --glass-btn-text: #f7ddd6;
 
   --pill-active-bg: #ffb59d;
@@ -213,8 +215,6 @@
   --color-danger-bg: rgba(255, 180, 171, 0.12);
 
   --dim: rgba(10, 5, 3, 0.6);
-  --toast-bg: #f7ddd6;
-  --toast-text: #1d100c;
 
   --focus-ring: 0 0 0 3px rgba(255, 181, 157, 0.35);
 

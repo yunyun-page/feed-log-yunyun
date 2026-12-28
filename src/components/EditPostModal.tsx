@@ -1,3 +1,4 @@
+import { useId, useState } from 'react';
 import type { PostItem, TagSummary } from '../../shared/types.ts';
 import { useEscape } from '../hooks/useEscape.ts';
 import { useModal } from '../hooks/useModal.ts';
@@ -23,22 +24,38 @@ export function EditPostModal({
   onSaved,
 }: EditPostModalProps) {
   const panelRef = useModal<HTMLDivElement>(true);
-  useEscape(true, onClose);
+  const titleId = useId();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  useEscape(!isSubmitting, onClose);
+
+  const handleClose = () => {
+    if (!isSubmitting) onClose();
+  };
 
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="포스트 수정"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !isSubmitting) onClose();
       }}
     >
-      <div className="glass-panel-strong modal-panel" ref={panelRef} tabIndex={-1}>
+      <div
+        className="glass-panel-strong modal-panel"
+        ref={panelRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <div className="modal-header">
-          <h2 className="modal-title">포스트 수정</h2>
-          <button type="button" className="glass-btn icon-square-btn" onClick={onClose} aria-label="닫기">
+          <h2 className="modal-title" id={titleId}>포스트 수정</h2>
+          <button
+            type="button"
+            className="glass-btn icon-square-btn"
+            onClick={handleClose}
+            aria-label="닫기"
+            disabled={isSubmitting}
+          >
             <CloseIcon />
           </button>
         </div>
@@ -47,8 +64,9 @@ export function EditPostModal({
           mediaOrigin={mediaOrigin}
           initialPost={post}
           onNotify={onNotify}
-          onCancel={onClose}
+          onCancel={handleClose}
           onSaved={(updated) => onSaved(updated)}
+          onSubmittingChange={setIsSubmitting}
         />
       </div>
     </div>

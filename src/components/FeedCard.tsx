@@ -183,16 +183,16 @@ function FeedCardBase({
               <button
                 key={tag.id}
                 type="button"
-                className="feed-inline-tag"
+                className="feed-inline-tag feed-meta-desktop"
                 onClick={() => onSelectTag(tag.slug)}
-                aria-label={`태그: ${tag.name}`}
+                aria-label={t('feed.tagLabel', { name: tag.name })}
               >
                 #{tag.name}
               </button>
             ))}
         </div>
 
-        <span className="feed-meta-views" title={`조회수 ${post.viewCount}`}>
+        <span className="feed-meta-views" title={t('feed.views', { n: post.viewCount })}>
           <MaterialIcon name="visibility" size={16} />
           <span>{formatCompactCount(post.viewCount)}</span>
         </span>
@@ -303,7 +303,7 @@ function FeedCardBase({
               type="button"
               className="media-tile-btn"
               onClick={() => onOpenMedia(post, post.media, idx)}
-              aria-label={m.alt || `첨부 이미지 ${idx + 1} 크게 보기`}
+              aria-label={m.alt || t('feed.attachmentImage', { n: idx + 1 })}
             >
               <img
                 src={buildMediaUrl(m.r2Key, m.mimeType, 'feed', mediaOrigin)}

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useEscape } from '../hooks/useEscape.ts';
 import type { Theme } from '../hooks/useTheme.ts';
 import type { LegalPageKind } from '../utils/router.ts';
@@ -134,11 +134,13 @@ function TermsContent() {
 /** /privacy · /terms 법적 고지 전용 페이지 (상세 페이지와 같은 전체 화면 레이아웃). */
 export function LegalPage({ kind, isDark, theme, onToggleTheme, onClose, onNavigate }: LegalPageProps) {
   const isPrivacy = kind === 'privacy';
+  const titleRef = useRef<HTMLHeadingElement>(null);
   useEscape(true, onClose);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
     document.title = `${isPrivacy ? '개인정보처리방침' : '이용약관'} — FeedLog (@yunyun)`;
+    titleRef.current?.focus({ preventScroll: true });
   }, [isPrivacy]);
 
   return (
@@ -187,7 +189,9 @@ export function LegalPage({ kind, isDark, theme, onToggleTheme, onClose, onNavig
 
       <main className="detail-article-wrap">
         <article className="detail-article legal-article">
-          <h1 className="detail-title">{isPrivacy ? '개인정보처리방침' : '이용약관'}</h1>
+          <h1 ref={titleRef} tabIndex={-1} className="detail-title">
+            {isPrivacy ? '개인정보처리방침' : '이용약관'}
+          </h1>
           <p className="legal-effective">시행일: {EFFECTIVE_DATE}</p>
           <div className="markdown-prose detail-body legal-body">
             {isPrivacy ? <PrivacyContent /> : <TermsContent />}

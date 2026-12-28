@@ -31,16 +31,15 @@ const TABS: {
 export function FeedToolbar({ activeTab, onSelectTab, bookmarkCount, stats }: FeedToolbarProps) {
   const { t } = useI18n();
   return (
-    <div className="feed-tabs" role="tablist" aria-label="피드 분류">
+    <div className="feed-tabs" role="group" aria-label={t('feed.filterGroup')}>
       {TABS.map((tab) => {
         const isActive = activeTab === tab.value;
         return (
           <button
             key={tab.value}
             type="button"
-            role="tab"
             id={`feed-tab-${tab.value}`}
-            aria-selected={isActive}
+            aria-pressed={isActive}
             className={`feed-tab${isActive ? ' is-active' : ''}`}
             onClick={() => onSelectTab(tab.value)}
           >

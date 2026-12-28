@@ -4,6 +4,7 @@ import { CloseIcon } from './Icons.tsx';
 import { MaterialIcon } from './MaterialIcon.tsx';
 
 interface SearchHeaderProps {
+  active: boolean;
   query: string;
   onChangeQuery: (value: string) => void;
   selectedTagName: string | null;
@@ -38,6 +39,7 @@ function persistRecentSearches(list: string[]) {
 }
 
 export function SearchHeader({
+  active,
   query,
   onChangeQuery,
   selectedTagName,
@@ -50,14 +52,23 @@ export function SearchHeader({
   const [focused, setFocused] = useState(false);
 
   useEffect(() => {
+    if (!active) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = document.activeElement;
       const isEditable =
         target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || (target as HTMLElement | null)?.isContentEditable;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (e.altKey || document.querySelector('[role="dialog"]')) return;
         e.preventDefault();
         inputRef.current?.focus();
-      } else if (e.key === '/' && !isEditable) {
+      } else if (
+        e.key === '/' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !isEditable &&
+        !document.querySelector('[role="dialog"]')
+      ) {
         e.preventDefault();
         inputRef.current?.focus();
       } else if (e.key === 'Escape' && document.activeElement === inputRef.current) {
@@ -67,7 +78,7 @@ export function SearchHeader({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [active]);
 
   const commitSearch = (value: string) => {
     const clean = value.trim();
@@ -88,77 +99,83 @@ export function SearchHeader({
 
   return (
     <div className="search-header">
-      <div className="glass-panel search-bar-card">
-        <div className="search-input-wrap">
-          <span className="search-input-icon">
-            <MaterialIcon name="search" size={18} />
-          </span>
-          <input
-            ref={inputRef}
-            type="search"
-            className="search-input"
-            value={query}
-            onChange={(e) => onChangeQuery(e.target.value)}
-            onFocus={() => setFocused(true)}
-            onBlur={() => window.setTimeout(() => setFocused(false), 120)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') commitSearch(query);
-            }}
-            placeholder={t('search.placeholder')}
-            aria-label={t('search.label')}
-            autoComplete="off"
-          />
-        </div>
-        {query && (
-          <button
-            type="button"
-            className="glass-btn icon-square-btn search-clear-btn"
-            onClick={() => {
-              onChangeQuery('');
-              inputRef.current?.focus();
-            }}
-            aria-label={t('search.clear')}
-          >
-            <CloseIcon width={16} height={16} />
-          </button>
-        )}
-        <button
-          type="button"
-          className="sidebar-reset-link search-arrow-btn"
-          onClick={() => commitSearch(query)}
-          aria-label={t('search.run')}
-          title={t('search.run')}
-        >
-          <MaterialIcon name="arrow_forward" size={18} />
-        </button>
-      </div>
-
-      {showRecent && (
-        <div className="glass-panel-strong search-recent" role="group" aria-label={t('search.recent')}>
-          <div className="search-recent-header">
-            <span>{t('search.recent')}</span>
-            <button type="button" className="sidebar-reset-link" onClick={clearRecent}>
-              {t('search.clearRecent')}
-            </button>
+      <div
+        onFocus={() => setFocused(true)}
+        onBlur={(e) => {
+          if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+          setFocused(false);
+        }}
+      >
+        <div className="glass-panel search-bar-card">
+          <div className="search-input-wrap">
+            <span className="search-input-icon">
+              <MaterialIcon name="search" size={18} />
+            </span>
+            <input
+              ref={inputRef}
+              type="search"
+              className="search-input"
+              value={query}
+              onChange={(e) => onChangeQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitSearch(query);
+              }}
+              placeholder={t('search.placeholder')}
+              aria-label={t('search.label')}
+              autoComplete="off"
+            />
           </div>
-          {recent.map((item) => (
+          {query && (
             <button
-              key={item}
               type="button"
-              className="search-recent-item"
-              onMouseDown={(e) => e.preventDefault()}
+              className="glass-btn icon-square-btn search-clear-btn"
               onClick={() => {
-                onChangeQuery(item);
-                commitSearch(item);
+                onChangeQuery('');
                 inputRef.current?.focus();
               }}
+              aria-label={t('search.clear')}
             >
-              <MaterialIcon name="search" size={14} />
-              <span>{item}</span>
+              <CloseIcon width={16} height={16} />
             </button>
-          ))}
+          )}
+          <button
+            type="button"
+            className="sidebar-reset-link search-arrow-btn"
+            onClick={() => commitSearch(query)}
+            aria-label={t('search.run')}
+            title={t('search.run')}
+          >
+            <MaterialIcon name="arrow_forward" size={18} />
+          </button>
         </div>
-      )}
+
+        {showRecent && (
+          <div className="glass-panel-strong search-recent" role="group" aria-label={t('search.recent')}>
+            <div className="search-recent-header">
+              <span>{t('search.recent')}</span>
+              <button type="button" className="sidebar-reset-link" onClick={clearRecent}>
+                {t('search.clearRecent')}
+              </button>
+            </div>
+            {recent.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="search-recent-item"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onChangeQuery(item);
+                  commitSearch(item);
+                  inputRef.current?.focus();
+                }}
+              >
+                <MaterialIcon name="search" size={14} />
+                <span>{item}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {selectedTagName && (
         <div className="active-filter-row">

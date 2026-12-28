@@ -1,5 +1,12 @@
-import type { ToastAction, ToastVariant } from '../hooks/useToast.ts';
-import { AlertIcon, CheckIcon, InfoIcon } from './Icons.tsx';
+import { useEffect, useRef, type FocusEvent } from 'react';
+import {
+  dismissActiveToast,
+  pauseActiveToast,
+  resumeActiveToast,
+  type ToastAction,
+  type ToastVariant,
+} from '../hooks/useToast.ts';
+import { AlertIcon, CheckIcon, CloseIcon, InfoIcon } from './Icons.tsx';
 
 interface ToastProps {
   message: string;
@@ -9,12 +16,78 @@ interface ToastProps {
 }
 
 export function Toast({ message, variant, durationMs, action }: ToastProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const hoverRef = useRef(false);
+  const focusRef = useRef(false);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const activeElement = document.activeElement;
+    returnFocusRef.current = activeElement instanceof HTMLElement ? activeElement : null;
+    return () => {
+      const currentActive = document.activeElement;
+      if (!root || (currentActive !== document.body && !root.contains(currentActive))) {
+        return;
+      }
+      const target = returnFocusRef.current;
+      if (target && target.isConnected && target !== document.body) {
+        target.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  const syncPause = () => {
+    if (hoverRef.current || focusRef.current) {
+      pauseActiveToast();
+    } else {
+      resumeActiveToast();
+    }
+  };
+
+  const handleMouseEnter = () => {
+    hoverRef.current = true;
+    syncPause();
+  };
+
+  const handleMouseLeave = () => {
+    hoverRef.current = false;
+    syncPause();
+  };
+
+  const handleFocus = () => {
+    focusRef.current = true;
+    syncPause();
+  };
+
+  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+    const nextTarget = event.relatedTarget as Node | null;
+    if (nextTarget && event.currentTarget.contains(nextTarget)) {
+      return;
+    }
+    focusRef.current = false;
+    syncPause();
+  };
+
+  const handleAction = () => {
+    if (!action) {
+      return;
+    }
+    dismissActiveToast();
+    action.onClick();
+  };
+
   return (
     <div
+      ref={rootRef}
       className={`toast-pill toast-pill--${variant}${action ? ' toast-pill--action' : ''}`}
       style={{ animationDuration: `${durationMs}ms` }}
       role={variant === 'error' ? 'alert' : 'status'}
       aria-live={variant === 'error' ? 'assertive' : 'polite'}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
     >
       <span className="toast-icon" aria-hidden="true">
         {variant === 'success' ? (
@@ -25,15 +98,21 @@ export function Toast({ message, variant, durationMs, action }: ToastProps) {
           <InfoIcon width={16} height={16} />
         )}
       </span>
-      <span>{message}</span>
+      <span className="toast-message">{message}</span>
       {action && (
-        <button
-          type="button"
-          className="toast-action-btn"
-          onClick={() => action.onClick()}
-        >
-          {action.label}
-        </button>
+        <>
+          <button type="button" className="toast-action-btn" onClick={handleAction}>
+            {action.label}
+          </button>
+          <button
+            type="button"
+            className="toast-close-btn"
+            onClick={dismissActiveToast}
+            aria-label="닫기"
+          >
+            <CloseIcon width={14} height={14} />
+          </button>
+        </>
       )}
     </div>
   );

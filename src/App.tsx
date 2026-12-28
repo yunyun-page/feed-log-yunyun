@@ -418,10 +418,34 @@ export function App() {
       ? displayedPosts[detailIndex + 1]
       : null;
 
+  const detailTriggerRef = useRef<HTMLElement | null>(null);
+  const prevDetailOpenRef = useRef(Boolean(detailPost));
+
+  const handleOpenDetailFromFeed = useCallback(
+    (post: PostItem) => {
+      detailTriggerRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      openDetail(post);
+    },
+    [openDetail]
+  );
+
+  useEffect(() => {
+    const wasOpen = prevDetailOpenRef.current;
+    prevDetailOpenRef.current = Boolean(detailPost);
+    if (wasOpen && !detailPost) {
+      const trigger = detailTriggerRef.current;
+      detailTriggerRef.current = null;
+      if (trigger && document.contains(trigger)) {
+        trigger.focus({ preventScroll: true });
+      }
+    }
+  }, [detailPost]);
+
   return (
     <>
       <a href="#main-feed" className="skip-link">
-        본문으로 건너뛰기
+        {t('skipLink.label')}
       </a>
       <AmbientBackground />
 
@@ -457,7 +481,7 @@ export function App() {
             onLoadMore={handleLoadMore}
             onRetry={handleRetry}
             onResetAll={handleResetAll}
-            onOpenDetail={openDetail}
+            onOpenDetail={handleOpenDetailFromFeed}
             onToggleBookmark={handleToggleBookmark}
             onToggleRead={handleToggleRead}
             onShare={handleShare}

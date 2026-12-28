@@ -1,3 +1,5 @@
+import { useI18n } from '../i18n.tsx';
+
 interface YunyunHubLogoProps {
   isDark: boolean;
 }
@@ -8,13 +10,14 @@ interface YunyunHubLogoProps {
  * 다크 테마는 logo-mark, 라이트는 favicon을 쓴다.
  */
 export function YunyunHubLogo({ isDark }: YunyunHubLogoProps) {
+  const { t } = useI18n();
   return (
     <a
       href="https://yunyun.page"
       className="yunyun-hub-link"
       draggable={false}
-      aria-label="윤윤 서비스 허브로 이동"
-      title="윤윤 서비스 허브"
+      aria-label={t('logo.hubLabel')}
+      title={t('logo.hubLabel')}
     >
       <img
         src={isDark ? 'https://yunyun.page/logo-mark.svg' : 'https://yunyun.page/favicon.svg'}
