@@ -1,4 +1,5 @@
-import { useEffect, useRef, type FocusEvent } from 'react';
+﻿import { useEffect, useRef, type FocusEvent } from 'react';
+import { useI18n } from '../i18n.tsx';
 import {
   dismissActiveToast,
   pauseActiveToast,
@@ -13,9 +14,11 @@ interface ToastProps {
   variant: ToastVariant;
   durationMs: number;
   action?: ToastAction | null;
+  live?: 'polite' | 'assertive';
 }
 
-export function Toast({ message, variant, durationMs, action }: ToastProps) {
+export function Toast({ message, variant, durationMs, action, live: _live = 'polite' }: ToastProps) {
+  const { t } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
   const hoverRef = useRef(false);
   const focusRef = useRef(false);
@@ -82,8 +85,7 @@ export function Toast({ message, variant, durationMs, action }: ToastProps) {
       ref={rootRef}
       className={`toast-pill toast-pill--${variant}${action ? ' toast-pill--action' : ''}`}
       style={{ animationDuration: `${durationMs}ms` }}
-      role={variant === 'error' ? 'alert' : 'status'}
-      aria-live={variant === 'error' ? 'assertive' : 'polite'}
+      tabIndex={0}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onFocus={handleFocus}
@@ -100,20 +102,24 @@ export function Toast({ message, variant, durationMs, action }: ToastProps) {
       </span>
       <span className="toast-message">{message}</span>
       {action && (
-        <>
-          <button type="button" className="toast-action-btn" onClick={handleAction}>
-            {action.label}
-          </button>
-          <button
-            type="button"
-            className="toast-close-btn"
-            onClick={dismissActiveToast}
-            aria-label="닫기"
-          >
-            <CloseIcon width={14} height={14} />
-          </button>
-        </>
+        <button
+          type="button"
+          className="toast-action-btn"
+          onClick={handleAction}
+        >
+          {action.label}
+        </button>
       )}
+      <button
+        type="button"
+        className="toast-close-btn"
+        onClick={dismissActiveToast}
+        aria-label={t('common.close')}
+      >
+        <CloseIcon width={14} height={14} />
+      </button>
     </div>
   );
 }
+
+

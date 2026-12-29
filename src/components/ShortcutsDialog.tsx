@@ -1,3 +1,4 @@
+﻿import { useEffect } from 'react';
 import { useI18n } from '../i18n.tsx';
 import { useEscape } from '../hooks/useEscape.ts';
 import { useModal } from '../hooks/useModal.ts';
@@ -7,20 +8,31 @@ interface ShortcutsDialogProps {
   onClose: () => void;
 }
 
-/** A3: `?` 키로 여는 키보드 단축키 도움말 (WAI-ARIA Feed Pattern). */
+/** A3: `?` 키로 여는 키보드 단축키 도움말(WAI-ARIA Feed Pattern). */
 export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
   const { t } = useI18n();
   const panelRef = useModal<HTMLDivElement>(true);
   useEscape(true, onClose);
 
+  // ? / Shift+/ 로도 닫기 (FeedPage는 dialog가 열려 있으면 ?를 무시)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const shortcuts: { keys: string; label: string }[] = [
-    { keys: '/', label: t('shortcuts.search') },
-    { keys: '⌘ / Ctrl + K', label: t('shortcuts.search') },
-    { keys: '?', label: t('shortcuts.help') },
+    { keys: '/ · ⌘/Ctrl+K', label: t('shortcuts.search') },
+    { keys: '?', label: t('shortcuts.helpToggle') },
     { keys: 'Page Down', label: t('shortcuts.nextCard') },
     { keys: 'Page Up', label: t('shortcuts.prevCard') },
-    { keys: 'Ctrl + Home', label: t('shortcuts.firstCard') },
-    { keys: 'Ctrl + End', label: t('shortcuts.lastCard') },
+    { keys: t('shortcuts.home'), label: t('shortcuts.firstCard') },
+    { keys: t('shortcuts.end'), label: t('shortcuts.lastCard') },
     { keys: 'Esc', label: t('shortcuts.close') },
   ];
 

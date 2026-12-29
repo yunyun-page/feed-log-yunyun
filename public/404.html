@@ -5,6 +5,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var savedTheme = localStorage.getItem('feedlog_theme');
+        var initialTheme =
+          savedTheme === 'light' || savedTheme === 'dark'
+            ? savedTheme
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+        document.documentElement.setAttribute('data-theme', initialTheme);
+        document.documentElement.style.colorScheme = initialTheme;
+      } catch (e) {}
+    </script>
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFBEB" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1d100c" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+    />
+    <!-- Academic/Research 서체: Crimson Pro(헤드라인) · Atkinson Hyperlegible(본문) · Spline Sans Mono(메타) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Crimson+Pro:wght@500;600;700&family=Noto+Serif+KR:wght@600;700&family=Spline+Sans+Mono:wght@400;500&display=swap"
+    />
     <title>404 — 페이지를 찾을 수 없습니다 · FeedLog</title>
     <style>
       :root {
@@ -16,15 +43,13 @@
         --on-accent: #ffffff;
         --border: #d6d3d1;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #1d100c;
-          --fg: #f7ddd6;
-          --muted: #e1bfb5;
-          --accent: #d6d3d1;
-          --on-accent: #1c1917;
-          --border: #59413a;
-        }
+      :root[data-theme='dark'] {
+        --bg: #1d100c;
+        --fg: #f7ddd6;
+        --muted: #e1bfb5;
+        --accent: #d6d3d1;
+        --on-accent: #1c1917;
+        --border: #59413a;
       }
       body {
         margin: 0;
@@ -46,7 +71,7 @@
       }
       .code {
         font-family: "Spline Sans Mono", ui-monospace, Menlo, Consolas, monospace;
-        font-size: 13px;
+        font-size: 12px;
         letter-spacing: 0.2em;
         color: var(--muted);
       }
@@ -84,8 +109,9 @@
         color: var(--on-accent);
       }
       a:focus-visible {
-        outline: 2px solid var(--accent);
+        outline: 2px solid var(--fg);
         outline-offset: 2px;
+        box-shadow: 0 0 0 4px var(--on-accent);
       }
     </style>
   </head>

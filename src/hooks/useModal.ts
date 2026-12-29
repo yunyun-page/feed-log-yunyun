@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+﻿import { useEffect, useRef } from 'react';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -7,14 +7,17 @@ const FOCUSABLE_SELECTOR = [
   'input:not([disabled])',
   'select:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
+  'summary',
+  '[contenteditable="true"]',
+  'audio[controls]',
+  'video[controls]',
 ].join(',');
 
 /**
- * 모달 접근성 훅
- * - body 스크롤 락 (스크롤바 폭 보정)
- * - Tab/Shift+Tab 포커스 트랩
- * - 열릴 때 첫 포커스, 닫힐 때 이전 포커스 복원
- *   (포인터로 닫은 경우엔 포커스 링을 숨겨 피드에 선이 남지 않게 한다)
+ * 紐⑤떖 ?묎렐???? * - body ?ㅽ겕濡???(?ㅽ겕濡ㅻ컮 ??蹂댁젙)
+ * - Tab/Shift+Tab ?ъ빱???몃옪
+ * - ?대┫ ??泥??ъ빱?? ?ロ옄 ???댁쟾 ?ъ빱??蹂듭썝
+ *   (?ъ씤?곕줈 ?レ? 寃쎌슦???ъ빱??留??몄텧 ?щ? 寃곗젙)
  */
 export function useModal<T extends HTMLElement = HTMLDivElement>(active = true) {
   const ref = useRef<T>(null);
@@ -24,7 +27,7 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(active = true) 
     const node = ref.current;
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
-    // 마지막 입력이 포인터였는지 기억 — 닫힐 때 포커스 링 노출 여부 결정
+    // 留덉?留??낅젰???ъ씤?곗??붿? 湲곗뼲 ???ロ옄 ???ъ빱??留??몄텧 ?щ? 寃곗젙
     let lastInputWasPointer = false;
     const markPointer = () => {
       lastInputWasPointer = true;
@@ -35,8 +38,8 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(active = true) 
     document.addEventListener('pointerdown', markPointer, true);
     document.addEventListener('keydown', markKeyboard, true);
 
-    // 프로그램적 포커스는 :focus-visible로 간주되어 링이 남을 수 있다.
-    // 포인터 조작 중에는 잠시 링을 끄고, 다음 blur/키 입력 시 자동 해제한다.
+    // ?꾨줈洹몃옩???ъ빱?ㅻ뒗 :focus-visible濡?媛꾩＜?섏뼱 留곸씠 ?⑥쓣 ???덈떎.
+    // ?ъ씤??議곗옉 以묒뿉???좎떆 留곸쓣 ?꾧퀬, ?ㅼ쓬 blur/???낅젰 ???먮룞 ?댁젣?쒕떎.
     const quietCleanups = new Set<() => void>();
     const focusQuietly = (el: HTMLElement) => {
       const clearRing = () => {
@@ -60,6 +63,11 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(active = true) 
       document.body.style.paddingRight = `${scrollbarWidth}px`;
     }
 
+    const isContained = (el: Element | null): boolean => {
+      if (!el || !node) return false;
+      return node.contains(el);
+    };
+
     const getFocusable = (): HTMLElement[] => {
       if (!node) return [];
       return Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
@@ -77,7 +85,20 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(active = true) 
       }
       const first = items[0];
       const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      // Shift+Tab ???⑤꼸 ?먯껜???⑤꼸 ?몃??먯꽌 ?ъ빱?ㅺ? ?쒖옉?섎㈃ 泥??ъ빱???붿냼濡?媛먯떥湲?
+      if (
+        event.shiftKey &&
+        (document.activeElement === node || !isContained(document.activeElement))
+      ) {
+        event.preventDefault();
+        last.focus();
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === node || !isContained(document.activeElement))
+      ) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -89,7 +110,7 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(active = true) 
     document.addEventListener('keydown', onKeyDown);
 
     const focusTimer = window.setTimeout(() => {
-      // autoFocus 등으로 이미 모달 내부에 포커스가 있으면 유지한다.
+      // autoFocus ?깆쑝濡??대? 紐⑤떖 ?대????ъ빱?ㅺ? ?덉쑝硫??좎??쒕떎.
       if (node && document.activeElement && node.contains(document.activeElement)) {
         if (document.activeElement !== node) return;
       }
@@ -124,3 +145,5 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(active = true) 
 
   return ref;
 }
+
+

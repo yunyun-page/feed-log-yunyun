@@ -183,8 +183,8 @@ export function SearchHeader({
             type="button"
             className="active-filter-chip"
             onClick={onClearTag}
-            title="태그 필터 해제"
-            aria-label={`태그 필터 해제: #${selectedTagName}`}
+            title={t('search.clearTag', { name: selectedTagName })}
+            aria-label={t('search.clearTag', { name: selectedTagName })}
           >
             <span>
               {t('search.tagFilter')}: #{selectedTagName}

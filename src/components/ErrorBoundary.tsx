@@ -1,4 +1,4 @@
-import { Component, createRef, type ReactNode } from 'react';
+﻿import { Component, createRef, type ReactNode } from 'react';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -7,6 +7,8 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
 }
+
+type Language = 'en' | 'ko';
 
 /** 렌더링 오류 시 백지 화면 대신 복구 안내를 표시한다. */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -37,15 +39,36 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
   }
 
+  private getMessages(lang: Language) {
+    if (lang === 'en') {
+      return {
+        title: 'Something went wrong',
+        desc: 'An unexpected error occurred. Please refresh the page.',
+        retry: 'Try again',
+      };
+    }
+    return {
+      title: '문제가 발생했습니다',
+      desc: '예기치 않은 오류가 발생했습니다. 페이지를 새로고침해 주세요.',
+      retry: '다시 시도',
+    };
+  }
+
+  private getLang(): Language {
+    return document.documentElement.lang === 'en' ? 'en' : 'ko';
+  }
+
   render() {
     if (this.state.hasError) {
+      const lang = this.getLang();
+      const { title, desc, retry } = this.getMessages(lang);
       return (
         <main className="glass-panel state-card state-card--error">
           <div ref={this.alertRef} className="state-card-alert" role="alert" tabIndex={-1}>
-            <h1 className="state-title">화면을 표시하지 못했습니다</h1>
-            <div className="state-desc">일시적인 오류가 발생했습니다. 다시 시도해 주세요.</div>
+            <h1 className="state-title">{title}</h1>
+            <div className="state-desc">{desc}</div>
             <button type="button" className="glass-btn-primary" onClick={() => window.location.reload()}>
-              새로고침
+              {retry}
             </button>
           </div>
         </main>

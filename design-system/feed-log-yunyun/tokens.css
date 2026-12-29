@@ -29,6 +29,7 @@
   --color-muted-foreground: var(--primitive-muted-foreground);
   --color-border: var(--primitive-border);
   --color-primary: var(--primitive-primary);
+  --color-primary-text: #5b5450;
   --color-on-primary: #ffffff;
   --color-on-primary-border: rgba(255, 255, 255, 0.35);
   --color-secondary: var(--primitive-secondary);
@@ -37,10 +38,10 @@
   --color-on-accent: #000000;
   --color-destructive: var(--primitive-danger);
   --color-on-destructive: #ffffff;
-  --color-ring: var(--primitive-primary);
+  --color-ring: var(--focus-ring-inner);
 
   /* Brand and existing component aliases. */
-  --brand-primary: var(--color-primary);
+  --brand-primary: var(--color-primary-text);
   --brand-primary-strong: var(--color-secondary);
   --brand-secondary: var(--color-secondary);
   --brand-gradient: linear-gradient(135deg, var(--color-secondary) 0%, var(--color-primary) 100%);
@@ -50,7 +51,7 @@
   --color-text-strong: var(--color-foreground);
   --color-text-default: var(--color-foreground);
   --color-text-subtle: var(--primitive-muted-foreground);
-  --color-text-hint: #64748b;
+  --color-text-hint: #57657a;
 
   --orb-1: rgba(254, 243, 199, 0.55);
   --orb-2: rgba(214, 211, 209, 0.25);
@@ -65,7 +66,7 @@
 
   --glass-bg: var(--surface-content);
   --glass-bg-subtle: var(--primitive-muted);
-  --glass-bg-hover: var(--primitive-muted);
+  --glass-bg-hover: #efede9;
   --glass-bg-fallback: var(--primitive-card);
   --glass-sheen: none;
   --glass-border: #d6d3d1;
@@ -104,7 +105,9 @@
   --pill-active-text: var(--color-on-primary);
   --mark-bg: rgba(217, 119, 6, 0.18);
   --mark-text: var(--primitive-secondary);
-  --focus-ring: 0 0 0 3px rgba(120, 113, 108, 0.35);
+  --focus-ring: 0 0 0 3px #0f172a;
+  --focus-ring-inner: #0f172a;
+  --focus-ring-outer: #ffffff;
 
   /* Status roles. */
   --color-danger: var(--primitive-danger);
@@ -163,6 +166,7 @@
   --radius-control: 8px;
   --radius-full: 9999px;
 
+  --space-half: 2px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -175,24 +179,25 @@
   --state-error-margin: 15vh;
   --state-error-max-width: 420px;
 
-  --text-body: 14px;
-  --text-body-lg: 16px;
-  --text-detail: 28px;
+  /* Modular type scale (12 / 14 / 16 / 18 / 20 / 24 / 28 / 36) and unitless leading. */
   --text-xs: 12px;
-  --text-sm: 13px;
-  --text-base: 15px;
-  --text-md: 17px;
+  --text-sm: 14px;
+  --text-body: 14px;
+  --text-base: 16px;
+  --text-body-lg: 16px;
+  --text-md: 18px;
   --text-lg: 20px;
-  --text-xl: 26px;
+  --text-detail: 24px;
+  --text-xl: 28px;
   --text-display: 36px;
-  --leading-body: 22px;
-  --leading-body-lg: 26px;
-  --leading-label: 16px;
-  --leading-label-lg: 20px;
-  --leading-headline: 28px;
-  --leading-headline-lg: 34px;
-  --leading-display: 36px;
-  --leading-display-lg: 44px;
+  --leading-body: 1.55;
+  --leading-body-lg: 1.6;
+  --leading-label: 1.4;
+  --leading-label-lg: 1.4;
+  --leading-headline: 1.4;
+  --leading-headline-lg: 1.3;
+  --leading-display: 1.3;
+  --leading-display-lg: 1.2;
   --leading-tight: 1.3;
   --leading-normal: 1.55;
   --leading-relaxed: 1.7;
@@ -236,6 +241,7 @@
   --color-muted-foreground: var(--primitive-muted-foreground);
   --color-border: var(--primitive-border);
   --color-primary: var(--primitive-primary);
+  --color-primary-text: var(--color-primary);
   --color-on-primary: #1c1917;
   --color-on-primary-border: rgba(0, 0, 0, 0.2);
   --color-secondary: var(--primitive-secondary);
@@ -244,9 +250,9 @@
   --color-on-accent: #000000;
   --color-destructive: var(--primitive-danger);
   --color-on-destructive: #690005;
-  --color-ring: var(--primitive-primary);
+  --color-ring: var(--focus-ring-inner);
 
-  --brand-primary: var(--color-primary);
+  --brand-primary: var(--color-primary-text);
   --brand-primary-strong: var(--primitive-primary);
   --brand-secondary: var(--color-secondary);
   --brand-gradient: linear-gradient(135deg, var(--color-secondary) 0%, var(--primitive-primary) 100%);
@@ -295,7 +301,9 @@
 
   --mark-bg: rgba(252, 211, 77, 0.22);
   --mark-text: #fef3c7;
-  --focus-ring: 0 0 0 3px rgba(214, 211, 209, 0.4);
+  --focus-ring: 0 0 0 3px #f7ddd6;
+  --focus-ring-inner: #f7ddd6;
+  --focus-ring-outer: #1c1917;
 
   --color-danger-bg: rgba(255, 180, 171, 0.12);
   --color-success: #86efac;

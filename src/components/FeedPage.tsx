@@ -156,7 +156,7 @@ export function FeedPage({
     <>
       <main className="center-feed-col" id="main-feed" tabIndex={-1}>
         {/* Stitch 메인 규격: 히어로(eyebrow+제목) 우측 필터 탭, 아래 검색+정렬 행 */}
-        <section className="feed-hero" aria-label="아카이브 탐색 및 필터">
+        <section className="feed-hero" aria-labelledby="feed-hero-title">
           <div className="feed-hero-row">
             <div className="feed-hero-text">
               <span className="feed-hero-eyebrow">{t('hero.eyebrow')}</span>
@@ -197,16 +197,18 @@ export function FeedPage({
               >
                 {t('search.sort.views')}
               </button>
-              {showRelevance && (
-                <button
-                  type="button"
-                  className={`feed-sort-btn${sort === 'relevance' ? ' is-active' : ''}`}
-                  aria-pressed={sort === 'relevance'}
-                  onClick={() => setSort('relevance')}
-                >
-                  {t('search.sort.relevance')}
-                </button>
-              )}
+              <button
+                type="button"
+                className={`feed-sort-btn${sort === 'relevance' ? ' is-active' : ''}${showRelevance ? '' : ' is-hidden'}`}
+                aria-pressed={sort === 'relevance'}
+                aria-hidden={!showRelevance || undefined}
+                tabIndex={showRelevance ? undefined : -1}
+                disabled={!showRelevance}
+                style={showRelevance ? undefined : { visibility: 'hidden' }}
+                onClick={() => setSort('relevance')}
+              >
+                {t('search.sort.relevance')}
+              </button>
             </div>
           </div>
 
@@ -238,8 +240,11 @@ export function FeedPage({
               </div>
             )}
             {stale && (
-              <span className="feed-stale-indicator" aria-hidden="true">
-                {t('feed.stale')}
+              <span className="feed-stale-indicator">
+                <span aria-hidden="true">{t('feed.stale')}</span>
+                <span className="sr-only" role="status">
+                  {t('feed.refreshing')}
+                </span>
               </span>
             )}
           </div>
@@ -291,51 +296,66 @@ export function FeedPage({
             )}
           </div>
         ) : (
-          <div
-            ref={feedRef}
-            className={`feed-list${stale ? ' is-stale' : ''}`}
-            role="feed"
-            aria-labelledby="feed-hero-title"
-            aria-busy={stale || loadingMore || undefined}
-            onKeyDown={handleFeedKeyDown}
-          >
-            {posts.map((post, index) => (
-              <FeedCard
-                key={post.id}
-                post={post}
-                featured={index === 0}
-                position={index + 1}
-                setSize={posts.length}
-                mediaOrigin={mediaOrigin}
-                selectedTag={selectedTag}
-                query={debouncedQuery}
-                isBookmarked={isBookmarked(post.id)}
-                isRead={isRead(post.id)}
-                isAdmin={isAdmin}
-                onOpenDetail={onOpenDetail}
-                onSelectTag={selectTagToggle}
-                onToggleBookmark={onToggleBookmark}
-                onToggleRead={onToggleRead}
-                onShare={onShare}
-                onTrackView={onTrackView}
-                onOpenMedia={onOpenMedia}
-                onEdit={onEdit}
-                onTogglePin={onTogglePin}
-                onDelete={onDelete}
-              />
-            ))}
+          <>
+            <div
+              ref={feedRef}
+              className={`feed-list${stale ? ' is-stale' : ''}`}
+              role="feed"
+              aria-labelledby="feed-hero-title"
+              aria-busy={stale || loadingMore || undefined}
+              onKeyDown={handleFeedKeyDown}
+            >
+              {posts.map((post, index) => (
+                <FeedCard
+                  key={post.id}
+                  post={post}
+                  featured={index === 0}
+                  position={index + 1}
+                  setSize={posts.length}
+                  mediaOrigin={mediaOrigin}
+                  selectedTag={selectedTag}
+                  query={debouncedQuery}
+                  isBookmarked={isBookmarked(post.id)}
+                  isRead={isRead(post.id)}
+                  isAdmin={isAdmin}
+                  onOpenDetail={onOpenDetail}
+                  onSelectTag={selectTagToggle}
+                  onToggleBookmark={onToggleBookmark}
+                  onToggleRead={onToggleRead}
+                  onShare={onShare}
+                  onTrackView={onTrackView}
+                  onOpenMedia={onOpenMedia}
+                  onEdit={onEdit}
+                  onTogglePin={onTogglePin}
+                  onDelete={onDelete}
+                />
+              ))}
 
-            {hasMore && activeTab !== 'bookmarks' && (
-              <button
-                type="button"
-                className="glass-btn feed-load-more"
-                disabled={loadingMore}
-                onClick={onLoadMore}
-              >
-                {loadingMore ? t('feed.loadingMore') : t('feed.loadMore')}
-              </button>
+              {hasMore && activeTab !== 'bookmarks' && (
+                <button
+                  type="button"
+                  className="glass-btn feed-load-more"
+                  disabled={loadingMore}
+                  onClick={onLoadMore}
+                >
+                  {loadingMore ? t('feed.loadingMore') : t('feed.loadMore')}
+                </button>
+              )}
+            </div>
+
+            {error && posts.length > 0 && (
+              <div className="error-summary feed-load-more-error" role="alert">
+                <span>{t('feed.loadMoreError')}</span>
+                <button
+                  type="button"
+                  className="glass-btn"
+                  onClick={() => (activeTab === 'bookmarks' ? onRetry() : onLoadMore())}
+                >
+                  {t('feed.retry')}
+                </button>
+              </div>
             )}
-          </div>
+          </>
         )}
       </main>
 

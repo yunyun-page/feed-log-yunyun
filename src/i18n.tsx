@@ -105,6 +105,109 @@ const MESSAGES = {
     'toast.linkCopied': '퍼머링크를 복사했습니다.',
     'toast.restored': '포스트를 복원했습니다.',
     'toast.undo': '실행 취소',
+    // search / feed
+    'search.clearTag': '태그 필터 해제: #{name}',
+    'search.recentRemove': '최근 검색에서 "{q}" 삭제',
+    'page.loading': '페이지를 불러오는 중입니다.',
+    'feed.tagFilterToggle': '#{name} 태그로 필터',
+    'feed.loadMoreError': '이전 피드를 불러오지 못했습니다.',
+    'feed.refreshing': '검색 결과를 갱신하는 중입니다.',
+    'common.close': '닫기',
+    'common.back': '뒤로',
+    // lightbox / overlays
+    'lightbox.label': '이미지 크게 보기',
+    'lightbox.prev': '이전 이미지',
+    'lightbox.next': '다음 이미지',
+    'lightbox.counter': '이미지 {n} / {total}',
+    'lightbox.imageFallback': '첨부 이미지 {n}',
+    'lightbox.loadError': '이미지를 불러오지 못했습니다.',
+    // modals
+    'modal.delete.title': '포스트 삭제',
+    'modal.delete.desc': '"{title}" 포스트{media}를 영구 삭제할까요? 되돌릴 수 없습니다.',
+    'modal.delete.mediaSuffix': '와 첨부 이미지 {n}개',
+    'modal.delete.confirm': '삭제',
+    'modal.delete.cancel': '취소',
+    'modal.edit.title': '포스트 수정',
+    'modal.edit.discardTitle': '변경 사항을 버릴까요?',
+    'modal.edit.discardDesc': '저장하지 않은 변경 내용이 있습니다.',
+    'modal.edit.discardConfirm': '버리고 닫기',
+    'modal.edit.keepEditing': '계속 편집',
+    // error boundary / legal / footer
+    'error.title': '문제가 발생했습니다',
+    'error.desc': '예기치 않은 오류가 발생했습니다. 페이지를 새로고침해 주세요.',
+    'error.retry': '다시 시도',
+    'legal.back': '피드로 돌아가기',
+    'legal.privacyTitle': '개인정보처리방침',
+    'legal.termsTitle': '이용약관',
+    'legal.lastUpdated': '최종 수정일: {date}',
+    'footer.tagline': '읽고 기록한 것들의 조용한 서랍',
+    // admin login
+    'admin.login.title': '어드민 로그인',
+    'admin.login.subtitle': '관리자 비밀번호를 입력하세요.',
+    'admin.login.password': '비밀번호',
+    'admin.login.submit': '로그인',
+    'admin.login.submitting': '확인 중...',
+    'admin.login.show': '비밀번호 표시',
+    'admin.login.hide': '비밀번호 숨기기',
+    'admin.login.error.invalid': '비밀번호가 일치하지 않습니다.',
+    'admin.login.error.rateLimit': '로그인 시도가 너무 많습니다. {n}초 후 다시 시도하세요.',
+    'admin.login.error.network': '네트워크 오류로 요청하지 못했습니다. 연결을 확인해 주세요.',
+    'admin.login.error.empty': '비밀번호를 입력해 주세요.',
+    'admin.login.backToArchive': '공개 아카이브 보기',
+    'admin.login.domain': 'yunyun.page · Admin',
+    // admin compose
+    'admin.compose.title': '새 피드 작성',
+    'admin.compose.back': '피드로 돌아가기',
+    'admin.compose.publish': '피드 발행',
+    'admin.compose.publishing': '게시 중...',
+    'admin.compose.draft': '임시저장',
+    'admin.compose.draftSaved': '임시저장되었습니다.',
+    'admin.compose.draftRestored': '임시저장된 초안을 불러왔습니다.',
+    'admin.compose.draftClear': '초안 삭제',
+    'admin.compose.typeLabel': '피드 유형',
+    'admin.compose.type.note': 'Note',
+    'admin.compose.type.news': 'News',
+    'admin.compose.field.title': '제목',
+    'admin.compose.field.body': '본문',
+    'admin.compose.field.linkUrl': '링크 URL',
+    'admin.compose.field.tags': '태그',
+    'admin.compose.field.publishedAt': '발행일',
+    'admin.compose.field.publishedAtHint': '작성 시각이 자동 기록됩니다.',
+    'admin.compose.field.pinned': '상단 고정',
+    'admin.compose.field.images': '이미지',
+    'admin.compose.image.add': '이미지 첨부',
+    'admin.compose.image.drop': '이미지를 끌어다 놓거나 클릭하여 첨부 (최대 {n}개)',
+    'admin.compose.image.uploading': '업로드 중...',
+    'admin.compose.image.failed': '업로드 실패',
+    'admin.compose.image.retry': '재시도',
+    'admin.compose.image.remove': '이미지 제거',
+    'admin.compose.image.alt': '대체 텍스트',
+    'admin.compose.preview': '미리보기',
+    'admin.compose.edit': '편집',
+    'admin.compose.bodyPlaceholder': '내용을 입력하세요...',
+    'admin.compose.tagsPlaceholder': '태그 입력 후 Enter (최대 {n}개)',
+    'admin.compose.tagsOverflow': '태그는 최대 {n}개까지 등록됩니다.',
+    'admin.compose.charCount': '{n}자',
+    'admin.compose.error.required': '본문 또는 링크 URL을 입력해 주세요.',
+    'admin.compose.error.duplicate': '이미 등록된 링크입니다.',
+    'admin.compose.error.viewExisting': '기존 포스트 보기',
+    'admin.compose.error.saveAnyway': '그대로 저장',
+    'admin.compose.error.network': '네트워크 오류로 저장하지 못했습니다.',
+    'admin.compose.banner.published': '피드가 발행되었습니다.',
+    'admin.compose.leaveTitle': '저장하지 않은 변경 사항',
+    'admin.compose.leaveDesc': '작성 중인 내용이 저장되지 않았습니다. 페이지를 떠나시겠습니까?',
+    'admin.compose.leaveConfirm': '나가기',
+    'admin.compose.leaveCancel': '계속 작성',
+    // shortcuts
+    'shortcuts.helpToggle': '단축키 도움말 열기',
+    'shortcuts.home': '⌘ / Ctrl + Home',
+    'shortcuts.end': '⌘ / Ctrl + End',
+    // document titles
+    'docTitle.feed': 'FeedLog — Note + News 아카이브',
+    'docTitle.detail': '{title} — FeedLog',
+    'docTitle.adminLogin': '어드민 로그인 — FeedLog',
+    'docTitle.compose': '새 피드 작성 — FeedLog',
+    'docTitle.legal': '{title} — FeedLog',
   },
   en: {
     'nav.all': 'All',
@@ -206,10 +309,142 @@ const MESSAGES = {
     'toast.linkCopied': 'Permalink copied.',
     'toast.restored': 'Post restored.',
     'toast.undo': 'Undo',
+    // search / feed
+    'search.clearTag': 'Remove tag filter: #{name}',
+    'search.recentRemove': 'Remove "{q}" from recent searches',
+    'page.loading': 'Loading page.',
+    'feed.tagFilterToggle': 'Filter by #{name}',
+    'feed.loadMoreError': 'Could not load older posts.',
+    'feed.refreshing': 'Refreshing results.',
+    'common.close': 'Close',
+    'common.back': 'Back',
+    // lightbox / overlays
+    'lightbox.label': 'Image viewer',
+    'lightbox.prev': 'Previous image',
+    'lightbox.next': 'Next image',
+    'lightbox.counter': 'Image {n} of {total}',
+    'lightbox.imageFallback': 'Attachment {n}',
+    'lightbox.loadError': 'Could not load image.',
+    // modals
+    'modal.delete.title': 'Delete post',
+    'modal.delete.desc': 'Permanently delete "{title}"{media}? This cannot be undone.',
+    'modal.delete.mediaSuffix': ' and {n} attached image(s)',
+    'modal.delete.confirm': 'Delete',
+    'modal.delete.cancel': 'Cancel',
+    'modal.edit.title': 'Edit post',
+    'modal.edit.discardTitle': 'Discard changes?',
+    'modal.edit.discardDesc': 'You have unsaved changes.',
+    'modal.edit.discardConfirm': 'Discard and close',
+    'modal.edit.keepEditing': 'Keep editing',
+    // error boundary / legal / footer
+    'error.title': 'Something went wrong',
+    'error.desc': 'An unexpected error occurred. Please refresh the page.',
+    'error.retry': 'Try again',
+    'legal.back': 'Back to feed',
+    'legal.privacyTitle': 'Privacy Policy',
+    'legal.termsTitle': 'Terms of Service',
+    'legal.lastUpdated': 'Last updated: {date}',
+    'footer.tagline': 'A quiet drawer for what you read and wrote',
+    // admin login
+    'admin.login.title': 'Admin sign in',
+    'admin.login.subtitle': 'Enter the admin password.',
+    'admin.login.password': 'Password',
+    'admin.login.submit': 'Sign in',
+    'admin.login.submitting': 'Checking...',
+    'admin.login.show': 'Show password',
+    'admin.login.hide': 'Hide password',
+    'admin.login.error.invalid': 'Incorrect password.',
+    'admin.login.error.rateLimit': 'Too many attempts. Try again in {n}s.',
+    'admin.login.error.network': 'Network error. Check your connection.',
+    'admin.login.error.empty': 'Enter your password.',
+    'admin.login.backToArchive': 'View public archive',
+    'admin.login.domain': 'yunyun.page · Admin',
+    // admin compose
+    'admin.compose.title': 'New post',
+    'admin.compose.back': 'Back to feed',
+    'admin.compose.publish': 'Publish',
+    'admin.compose.publishing': 'Publishing...',
+    'admin.compose.draft': 'Save draft',
+    'admin.compose.draftSaved': 'Draft saved.',
+    'admin.compose.draftRestored': 'Draft restored.',
+    'admin.compose.draftClear': 'Clear draft',
+    'admin.compose.typeLabel': 'Post type',
+    'admin.compose.type.note': 'Note',
+    'admin.compose.type.news': 'News',
+    'admin.compose.field.title': 'Title',
+    'admin.compose.field.body': 'Body',
+    'admin.compose.field.linkUrl': 'Link URL',
+    'admin.compose.field.tags': 'Tags',
+    'admin.compose.field.publishedAt': 'Published',
+    'admin.compose.field.publishedAtHint': 'The publish time is recorded automatically.',
+    'admin.compose.field.pinned': 'Pin to top',
+    'admin.compose.field.images': 'Images',
+    'admin.compose.image.add': 'Attach images',
+    'admin.compose.image.drop': 'Drop images or click to attach (max {n})',
+    'admin.compose.image.uploading': 'Uploading...',
+    'admin.compose.image.failed': 'Upload failed',
+    'admin.compose.image.retry': 'Retry',
+    'admin.compose.image.remove': 'Remove image',
+    'admin.compose.image.alt': 'Alt text',
+    'admin.compose.preview': 'Preview',
+    'admin.compose.edit': 'Edit',
+    'admin.compose.bodyPlaceholder': 'Write something...',
+    'admin.compose.tagsPlaceholder': 'Type a tag and press Enter (max {n})',
+    'admin.compose.tagsOverflow': 'Up to {n} tags allowed.',
+    'admin.compose.charCount': '{n} chars',
+    'admin.compose.error.required': 'Enter a body or a link URL.',
+    'admin.compose.error.duplicate': 'This link is already registered.',
+    'admin.compose.error.viewExisting': 'View existing post',
+    'admin.compose.error.saveAnyway': 'Save anyway',
+    'admin.compose.error.network': 'Could not save due to a network error.',
+    'admin.compose.banner.published': 'Post published.',
+    'admin.compose.leaveTitle': 'Unsaved changes',
+    'admin.compose.leaveDesc': 'Your post has unsaved changes. Leave this page?',
+    'admin.compose.leaveConfirm': 'Leave',
+    'admin.compose.leaveCancel': 'Keep editing',
+    // shortcuts
+    'shortcuts.helpToggle': 'Open shortcut help',
+    'shortcuts.home': '⌘ / Ctrl + Home',
+    'shortcuts.end': '⌘ / Ctrl + End',
+    // document titles
+    'docTitle.feed': 'FeedLog — Note + News Archive',
+    'docTitle.detail': '{title} — FeedLog',
+    'docTitle.adminLogin': 'Admin sign in — FeedLog',
+    'docTitle.compose': 'New post — FeedLog',
+    'docTitle.legal': '{title} — FeedLog',
   },
 } as const;
 
 export type MessageKey = keyof (typeof MESSAGES)['ko'];
+
+function formatMessage(
+  lang: Lang,
+  key: MessageKey,
+  params?: Record<string, string | number>
+): string {
+  let text: string = MESSAGES[lang][key] ?? MESSAGES.ko[key] ?? key;
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+    }
+  }
+  return text;
+}
+
+/** 훅을 쓸 수 없는 곳(문서 제목 동기화·에러 경계 등)에서 현재 언어 문자열을 조회한다. */
+export function translateStatic(
+  key: MessageKey,
+  lang: Lang,
+  params?: Record<string, string | number>
+): string {
+  return formatMessage(lang, key, params);
+}
+
+/** document.documentElement.lang 기준 현재 언어(초기 렌더 등 훅 밖) */
+export function readCurrentLang(): Lang {
+  if (typeof document === 'undefined') return 'ko';
+  return document.documentElement.lang === 'en' ? 'en' : 'ko';
+}
 
 interface I18nValue {
   lang: Lang;
@@ -251,15 +486,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const toggleLang = useCallback(() => setLangState((prev) => (prev === 'ko' ? 'en' : 'ko')), []);
 
   const t = useCallback(
-    (key: MessageKey, params?: Record<string, string | number>) => {
-      let text: string = MESSAGES[lang][key] ?? MESSAGES.ko[key] ?? key;
-      if (params) {
-        for (const [k, v] of Object.entries(params)) {
-          text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
-        }
-      }
-      return text;
-    },
+    (key: MessageKey, params?: Record<string, string | number>) =>
+      formatMessage(lang, key, params),
     [lang]
   );
 

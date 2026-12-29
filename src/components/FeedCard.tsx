@@ -118,8 +118,7 @@ function FeedCardBase({
   const bodyId = `${uid}-body`;
   const linkTitleId = `${uid}-link-title`;
 
-  const isLongNote =
-    post.type === 'note' && (post.body.length > 320 || post.body.split('\n').length > 6);
+  const isLongBody = post.body.length > 320 || post.body.split('\n').length > 6;
   const excerptParagraphs = post.body
     ? stripMarkdownSyntax(post.body)
         .split(/\n{2,}/)
@@ -144,7 +143,7 @@ function FeedCardBase({
       tabIndex={0}
       aria-labelledby={labelledBy}
       aria-label={articleLabel}
-      aria-describedby={post.body ? bodyId : undefined}
+      aria-describedby={excerptParagraphs.length > 0 ? bodyId : undefined}
       aria-posinset={position}
       aria-setsize={setSize}
       data-post-id={post.id}
@@ -183,9 +182,10 @@ function FeedCardBase({
               <button
                 key={tag.id}
                 type="button"
-                className="feed-inline-tag feed-meta-desktop"
+                className={`feed-inline-tag feed-meta-desktop${selectedTag === tag.slug ? ' is-active' : ''}`}
                 onClick={() => onSelectTag(tag.slug)}
-                aria-label={t('feed.tagLabel', { name: tag.name })}
+                aria-pressed={selectedTag === tag.slug}
+                aria-label={t('feed.tagFilterToggle', { name: tag.name })}
               >
                 #{tag.name}
               </button>
@@ -193,8 +193,9 @@ function FeedCardBase({
         </div>
 
         <span className="feed-meta-views" title={t('feed.views', { n: post.viewCount })}>
+          <span className="sr-only">{t('feed.views', { n: post.viewCount })}</span>
           <MaterialIcon name="visibility" size={16} />
-          <span>{formatCompactCount(post.viewCount)}</span>
+          <span aria-hidden="true">{formatCompactCount(post.viewCount)}</span>
         </span>
       </div>
 
@@ -213,7 +214,7 @@ function FeedCardBase({
       {excerptParagraphs.length > 0 && (
         <div
           id={bodyId}
-          className={`feed-card-body markdown-prose ${isLongNote ? 'is-clamped' : ''}`}
+          className={`feed-card-body markdown-prose ${isLongBody ? 'is-clamped' : ''}`}
         >
           {excerptParagraphs.map((para, idx) => (
             <p key={idx}>
@@ -223,7 +224,7 @@ function FeedCardBase({
         </div>
       )}
 
-      {isLongNote && (
+      {isLongBody && (
         <button
           type="button"
           className="read-more-btn"
@@ -257,6 +258,10 @@ function FeedCardBase({
               decoding="async"
               referrerPolicy="no-referrer"
               onLoad={(e) => e.currentTarget.classList.add('is-loaded')}
+              onError={(e) => {
+                e.currentTarget.classList.add('is-loaded', 'image-error');
+                e.currentTarget.removeAttribute('src');
+              }}
             />
           )}
           <div className="link-preview-body">
@@ -314,6 +319,10 @@ function FeedCardBase({
                 fetchPriority={featured && idx === 0 ? 'high' : undefined}
                 decoding="async"
                 onLoad={(e) => e.currentTarget.classList.add('is-loaded')}
+                onError={(e) => {
+                  e.currentTarget.classList.add('is-loaded', 'image-error');
+                  e.currentTarget.removeAttribute('src');
+                }}
               />
             </button>
           ))}
@@ -338,6 +347,8 @@ function FeedCardBase({
                         type="button"
                         className={`feed-footer-tag${selectedTag === tag.slug ? ' is-active' : ''}`}
                         onClick={() => onSelectTag(tag.slug)}
+                        aria-pressed={selectedTag === tag.slug}
+                        aria-label={t('feed.tagFilterToggle', { name: tag.name })}
                       >
                         #{tag.name}
                       </button>
@@ -359,6 +370,8 @@ function FeedCardBase({
                   type="button"
                   className={`feed-footer-tag${selectedTag === tag.slug ? ' is-active' : ''}`}
                   onClick={() => onSelectTag(tag.slug)}
+                  aria-pressed={selectedTag === tag.slug}
+                  aria-label={t('feed.tagFilterToggle', { name: tag.name })}
                 >
                   #{tag.name}
                 </button>
