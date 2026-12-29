@@ -47,6 +47,13 @@
   --brand-gradient: linear-gradient(135deg, var(--color-secondary) 0%, var(--color-primary) 100%);
   --brand-glow: rgba(120, 113, 108, 0.28);
 
+  /* Editorial blog tokens (ui-ux-pro-max: warm journal brown + cream paper) */
+  --blog-accent: #92400e;
+  --blog-accent-soft: rgba(146, 64, 14, 0.1);
+  --blog-rule: #e7dfd6;
+  --blog-rule-strong: #c9bfb3;
+  --blog-shell-max: 780px;
+
   --color-bg-base: var(--color-background);
   --color-text-strong: var(--color-foreground);
   --color-text-default: var(--color-foreground);
@@ -264,6 +271,12 @@
   --brand-secondary: var(--color-secondary);
   --brand-gradient: linear-gradient(135deg, var(--color-secondary) 0%, var(--primitive-primary) 100%);
   --brand-glow: rgba(214, 211, 209, 0.3);
+
+  /* Editorial blog tokens (dark mode: warm amber + espresso rule) */
+  --blog-accent: #fcd34d;
+  --blog-accent-soft: rgba(252, 211, 77, 0.14);
+  --blog-rule: #46322c;
+  --blog-rule-strong: #6a4e46;
 
   --color-bg-base: var(--color-background);
   --color-text-strong: var(--color-foreground);
