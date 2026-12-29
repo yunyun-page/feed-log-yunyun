@@ -18,6 +18,7 @@ import {
 } from './hooks/useFeedQuery.ts';
 import { usePageNavigation } from './hooks/usePageNavigation.ts';
 import { mapFeedCaches, usePostMutations } from './hooks/usePostMutations.ts';
+import { useAppUpdate } from './hooks/useAppUpdate.ts';
 import { useTheme } from './hooks/useTheme.ts';
 import { useToast } from './hooks/useToast.ts';
 import { useI18n } from './i18n.tsx';
@@ -70,6 +71,7 @@ export function App() {
     toastAction,
     showToast,
   } = useToast();
+  useAppUpdate(showToast);
   const {
     isBookmarked,
     isRead,
