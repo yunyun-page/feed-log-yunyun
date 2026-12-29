@@ -1,0 +1,50 @@
+name: Auto Merge
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: auto-merge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Squash merge passing PR
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Merge PR and trigger deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          PR_JSON=$(gh pr list \
+            --repo "${{ github.repository }}" \
+            --head "$HEAD_BRANCH" \
+            --base master \
+            --state open \
+            --json number,isDraft,headRefOid)
+
+          PR_NUMBER=$(echo "$PR_JSON" | jq -r --arg sha "$HEAD_SHA" \
+            '.[] | select(.headRefOid == $sha and (.isDraft | not)) | .number' | head -n 1)
+
+          if [ -z "$PR_NUMBER" ]; then
+            echo "No matching non-draft open PR for $HEAD_BRANCH ($HEAD_SHA)."
+            exit 0
+          fi
+
+          gh pr merge "$PR_NUMBER" --repo "${{ github.repository }}" --squash --delete-branch
+          gh workflow run deploy.yml --repo "${{ github.repository }}" --ref master
