@@ -2,6 +2,14 @@
    FeedLog Base Styles — Reset, Typography, Accessibility, Core Primitives
    ========================================================================== */
 
+@import "./tokens.css";
+
+.ui-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
 *,
 *::before,
 *::after {
