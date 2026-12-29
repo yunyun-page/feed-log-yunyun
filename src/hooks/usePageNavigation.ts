@@ -1,9 +1,50 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PostItem } from '../../shared/types.ts';
+import { useI18n } from '../i18n.tsx';
 import { fetchPostDetail } from '../services/api.ts';
 import { readInitialRoute, type InitialRoute, type LegalPageKind } from '../utils/router.ts';
 
-const DEFAULT_TITLE = 'FeedLog (@yunyun) — Note + News 아카이브';
+interface NavHistoryState {
+  appNav?: boolean;
+  /** 앱 내 페이지를 열기 직전의 URL (보통 피드) */
+  from?: string;
+}
+
+function isFeedUrl(url: string | undefined): url is string {
+  if (!url) return false;
+  const path = url.split('?')[0];
+  return path === '' || path === '/';
+}
+
+/** 현재 엔트리가 "피드에서 앱이 push한" 경우 원래 피드 URL을 반환한다. */
+function feedUrlFromState(): string | null {
+  try {
+    const state = window.history.state as NavHistoryState | null;
+    if (!state?.appNav) return null;
+    return isFeedUrl(state.from) ? state.from : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 앱 내 전용 페이지를 열 때: 이전 URL을 상태에 기록해 닫을 때 안전하게 되돌아갈 수 있게 한다. */
+function pushRoute(path: string): void {
+  const current = `${window.location.pathname}${window.location.search}`;
+  const state: NavHistoryState = { appNav: true, from: current };
+  window.history.pushState(state, '', path);
+}
+
+/**
+ * 전용 페이지 닫기: 앱이 피드에서 연 엔트리라면 히스토리 뒤로가기로 피드에 복귀하고,
+ * 직링크로 들어온 경우에는 현재 엔트리를 `/`로 교체해 히스토리를 누적하지 않는다.
+ */
+function closeToFeed(): void {
+  if (feedUrlFromState()) {
+    window.history.back();
+    return;
+  }
+  window.history.replaceState(null, '', '/');
+}
 
 interface UsePageNavigationOptions {
   initial: InitialRoute;
@@ -27,6 +68,7 @@ export function usePageNavigation({
   onToast,
   onLoginConfirmed,
 }: UsePageNavigationOptions) {
+  const { t } = useI18n();
   const matchedInitialPost =
     initial.detailId && initialPost && initialPost.id === initial.detailId ? initialPost : null;
   const [detailPost, setDetailPost] = useState<PostItem | null>(matchedInitialPost);
@@ -53,14 +95,25 @@ export function usePageNavigation({
     }
   }, []);
 
-  // 전용 페이지에서 피드로 돌아오면 스크롤 위치 복원 + 제목 초기화
+  // 전용 페이지에서 피드로 돌아오면 스크롤 위치 복원
   useEffect(() => {
     if (wasPageViewRef.current && !isPageView) {
       window.scrollTo(0, feedScrollRef.current);
-      document.title = DEFAULT_TITLE;
     }
     wasPageViewRef.current = isPageView;
   }, [isPageView]);
+
+  // 문서 제목 동기화 — 상세/법적 고지는 각 페이지 컴포넌트가 자체 설정한다.
+  useEffect(() => {
+    if (detailPost || legalPage) return;
+    if (showComposePage) {
+      document.title = t('docTitle.compose');
+    } else if (showLoginPage) {
+      document.title = t('docTitle.adminLogin');
+    } else {
+      document.title = t('docTitle.feed');
+    }
+  }, [detailPost, legalPage, showComposePage, showLoginPage, t]);
 
   const openDetail = useCallback(
     (post: PostItem) => {
@@ -70,7 +123,7 @@ export function usePageNavigation({
       }
       setDetailPost(post);
       onDetailOpened(post);
-      window.history.pushState(null, '', `/p/${post.id}`);
+      pushRoute(`/p/${post.id}`);
     },
     [onDetailOpened]
   );
@@ -91,22 +144,20 @@ export function usePageNavigation({
 
   const closeDetail = useCallback(() => {
     setDetailPost(null);
-    const url = new URL(window.location.href);
-    url.pathname = '/';
-    window.history.pushState(null, '', `${url.pathname}${url.search}`);
+    closeToFeed();
   }, []);
 
   const openLoginPage = useCallback((toCompose = false) => {
     loginToComposeRef.current = toCompose;
     feedScrollRef.current = window.scrollY;
     setShowLoginPage(true);
-    window.history.pushState(null, '', '/admin');
+    pushRoute('/admin');
   }, []);
 
   const closeLoginPage = useCallback(() => {
     setShowLoginPage(false);
     loginToComposeRef.current = false;
-    window.history.pushState(null, '', '/');
+    closeToFeed();
   }, []);
 
   const openComposePage = useCallback(() => {
@@ -115,14 +166,12 @@ export function usePageNavigation({
     }
     setShowLoginPage(false);
     setShowComposePage(true);
-    window.history.pushState(null, '', '/admin/compose');
+    pushRoute('/admin/compose');
   }, []);
 
   const closeComposePage = useCallback(() => {
     setShowComposePage(false);
-    const url = new URL(window.location.href);
-    url.pathname = '/';
-    window.history.pushState(null, '', `${url.pathname}${url.search}`);
+    closeToFeed();
   }, []);
 
   const openLegalPage = useCallback((kind: LegalPageKind) => {
@@ -131,14 +180,12 @@ export function usePageNavigation({
     setShowComposePage(false);
     setDetailPost(null);
     setLegalPage(kind);
-    window.history.pushState(null, '', kind === 'privacy' ? '/privacy' : '/terms');
+    pushRoute(kind === 'privacy' ? '/privacy' : '/terms');
   }, []);
 
   const closeLegalPage = useCallback(() => {
     setLegalPage(null);
-    const url = new URL(window.location.href);
-    url.pathname = '/';
-    window.history.pushState(null, '', `${url.pathname}${url.search}`);
+    closeToFeed();
   }, []);
 
   const handleLoginSuccess = useCallback(() => {
@@ -147,9 +194,19 @@ export function usePageNavigation({
     if (loginToComposeRef.current) {
       loginToComposeRef.current = false;
       setShowComposePage(true);
-      window.history.pushState(null, '', '/admin/compose');
+      // 로그인 엔트리를 작성 페이지로 교체해 뒤로가기가 로그인으로 돌아가지 않게 한다.
+      const state = window.history.state as NavHistoryState | null;
+      window.history.replaceState(
+        state?.appNav
+          ? state
+          : ({ appNav: true, from: '/' } satisfies NavHistoryState),
+        '',
+        '/admin/compose'
+      );
+    } else if (feedUrlFromState()) {
+      window.history.back();
     } else {
-      window.history.pushState(null, '', '/');
+      window.history.replaceState(null, '', '/');
     }
   }, [onLoginConfirmed]);
 

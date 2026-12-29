@@ -444,9 +444,11 @@ export function App() {
 
   return (
     <>
-      <a href="#main-feed" className="skip-link">
-        {t('skipLink.label')}
-      </a>
+      {!isPageView && (
+        <a href="#main-feed" className="skip-link">
+          {t('skipLink.label')}
+        </a>
+      )}
       <AmbientBackground />
 
       <div className="app-shell" hidden={isPageView || undefined}>
@@ -495,7 +497,7 @@ export function App() {
 
         <footer className="app-footer">
           <div className="app-footer-inner">
-            <span>FeedLog (@yunyun) · Note + News 아카이브</span>
+            <span>FeedLog (@yunyun) · {t('footer.tagline')}</span>
             <span className="footer-legal-links">
               <a
                 href="/privacy"
@@ -598,10 +600,7 @@ export function App() {
             onNotify={showToast}
             onClose={closeComposePage}
             onSaved={() => {
-              setShowComposePage(false);
-              const url = new URL(window.location.href);
-              url.pathname = '/';
-              window.history.pushState(null, '', `${url.pathname}${url.search}`);
+              closeComposePage();
               showToast(t('toast.saved'), 'success');
               invalidatePublic();
             }}
@@ -647,6 +646,8 @@ export function App() {
             deleting={deletingPost}
             onClose={() => setDeleteTarget(null)}
             onConfirm={() => void confirmDeletePost()}
+            postTitle={deleteTarget.title || deleteTarget.linkTitle || null}
+            mediaCount={deleteTarget.media.length}
           />
         </Suspense>
       )}
@@ -665,15 +666,42 @@ export function App() {
         </Suspense>
       )}
 
-      {toastMessage && (
-        <Toast
-          key={toastKey}
-          message={toastMessage}
-          variant={toastVariant}
-          durationMs={toastDurationMs}
-          action={toastAction}
-        />
-      )}
+      <div
+        id="toast-region"
+        className="toast-region"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {toastMessage && toastVariant !== 'error' && (
+          <Toast
+            key={toastKey}
+            message={toastMessage}
+            variant={toastVariant}
+            durationMs={toastDurationMs}
+            action={toastAction}
+            live="polite"
+          />
+        )}
+      </div>
+      <div
+        id="toast-region-assertive"
+        className="toast-region-assertive"
+        role="alert"
+        aria-live="assertive"
+        aria-atomic="true"
+      >
+        {toastMessage && toastVariant === 'error' && (
+          <Toast
+            key={toastKey}
+            message={toastMessage}
+            variant={toastVariant}
+            durationMs={toastDurationMs}
+            action={toastAction}
+            live="assertive"
+          />
+        )}
+      </div>
     </>
   );
 }

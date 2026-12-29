@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n.tsx';
+import { useEscape } from '../hooks/useEscape.ts';
 import { buildMediaUrl } from '../../shared/media.ts';
 import type { PostMedia } from '../../shared/types.ts';
 import { useModal } from '../hooks/useModal.ts';
@@ -19,31 +21,38 @@ export function ImageLightbox({
   onChangeIndex,
   onClose,
 }: ImageLightboxProps) {
+  const { t } = useI18n();
   const current = mediaList[index];
   const panelRef = useModal<HTMLDivElement>(true);
+  useEscape(true, onClose);
   const touchStartX = useRef<number | null>(null);
+  const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [index, current?.id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowRight' && index < mediaList.length - 1) onChangeIndex(index + 1);
       if (e.key === 'ArrowLeft' && index > 0) onChangeIndex(index - 1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [index, mediaList.length, onChangeIndex, onClose]);
+  }, [index, mediaList.length, onChangeIndex]);
 
   if (!current) return null;
 
   const hasPrev = index > 0;
   const hasNext = index < mediaList.length - 1;
+  const fallbackAlt = t('lightbox.imageFallback', { n: index + 1 });
 
   return (
     <div
       className="lightbox-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="이미지 크게 보기"
+      aria-label={t('lightbox.label')}
       ref={panelRef}
       tabIndex={-1}
       onClick={(e) => {
@@ -61,7 +70,7 @@ export function ImageLightbox({
         if (delta > 0 && hasPrev) onChangeIndex(index - 1);
       }}
     >
-      <button type="button" className="lightbox-close" onClick={onClose} aria-label="닫기">
+      <button type="button" className="lightbox-close" onClick={onClose} aria-label={t('common.close')}>
         <CloseIcon />
       </button>
 
@@ -70,7 +79,7 @@ export function ImageLightbox({
           type="button"
           className="lightbox-nav lightbox-nav--prev"
           onClick={() => onChangeIndex(index - 1)}
-          aria-label="이전 이미지"
+          aria-label={t('lightbox.prev')}
         >
           <ChevronLeftIcon />
         </button>
@@ -79,13 +88,18 @@ export function ImageLightbox({
       <figure className="lightbox-figure">
         <img
           src={buildMediaUrl(current.r2Key, current.mimeType, 'full', mediaOrigin)}
-          alt={current.alt || ''}
+          alt={current.alt || fallbackAlt}
           width={1600}
           height={1200}
           decoding="async"
-          className="lightbox-img"
+          className={`lightbox-img${hasError ? ' image-error' : ''}`}
+          onError={() => setHasError(true)}
         />
-        {current.alt && <figcaption className="lightbox-caption">{current.alt}</figcaption>}
+        {hasError && (
+          <figcaption className="lightbox-caption">
+            {t('lightbox.loadError')}
+          </figcaption>
+        )}
       </figure>
 
       {hasNext && (
@@ -93,15 +107,15 @@ export function ImageLightbox({
           type="button"
           className="lightbox-nav lightbox-nav--next"
           onClick={() => onChangeIndex(index + 1)}
-          aria-label="다음 이미지"
+          aria-label={t('lightbox.next')}
         >
           <ChevronRightIcon width={20} height={20} />
         </button>
       )}
 
       {mediaList.length > 1 && (
-        <div className="lightbox-counter" aria-live="polite">
-          {index + 1} / {mediaList.length}
+        <div className="lightbox-counter" aria-live="polite" aria-atomic="true">
+          {t('lightbox.counter', { n: index + 1, total: mediaList.length })}
         </div>
       )}
     </div>

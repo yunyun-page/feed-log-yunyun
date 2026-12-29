@@ -25,9 +25,9 @@ body {
   min-width: 320px;
   min-height: 100dvh;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 400;
-  line-height: 22px;
+  line-height: var(--leading-body);
   word-break: keep-all;
   overflow-wrap: break-word;
   letter-spacing: 0;
@@ -48,6 +48,19 @@ select {
   font-family: inherit;
 }
 
+a,
+button,
+[role='button'],
+[role='tab'],
+[role='link'] {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
 /* 접근성 유틸 */
 .sr-only {
   position: absolute;
@@ -66,10 +79,10 @@ select {
   top: 8px;
   left: 8px;
   z-index: 2000;
-  padding: 10px 16px;
+  padding: 10px var(--space-4);
   border-radius: var(--radius-md);
   background: var(--brand-gradient);
-  color: #fff;
+  color: var(--color-on-primary);
   font-size: var(--text-sm);
   font-weight: 700;
   text-decoration: none;
@@ -79,8 +92,14 @@ select {
 
 .skip-link:focus-visible {
   transform: translateY(0);
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--focus-ring-inner);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring-outer);
+}
+
+::selection {
+  background-color: var(--mark-bg);
+  color: var(--mark-text);
 }
 
 /* 앰비언트 메쉬 배경 */
@@ -105,8 +124,8 @@ select {
 
 .ambient-orb {
   position: absolute;
-  border-radius: 9999px;
-  filter: blur(76px);
+  border-radius: var(--radius-full);
+  filter: blur(var(--blur-ambient));
   opacity: 0.98;
 }
 
@@ -144,7 +163,7 @@ select {
 
 @media (max-width: 900px) {
   .ambient-orb {
-    filter: blur(62px);
+    filter: blur(var(--blur-ambient-mobile));
     opacity: 0.9;
   }
 
@@ -232,10 +251,10 @@ select {
   gap: 6px;
   min-height: 44px;
   padding: 0 18px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid var(--color-on-primary-border);
   border-radius: var(--radius-control);
   background: var(--brand-gradient);
-  color: #ffffff;
+  color: var(--color-on-primary);
   font-size: var(--text-base);
   font-weight: 700;
   cursor: pointer;
@@ -261,9 +280,14 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
+summary:focus-visible,
+[role='button']:focus-visible,
+[role='tab']:focus-visible,
+[role='link']:focus-visible,
 [tabindex]:not([tabindex='-1']):focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: 2px solid var(--focus-ring-inner);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring-outer);
 }
 
 /* tabindex="-1"은 프로그램적 포커스용 컨테이너(main, 모달 패널)라
@@ -271,19 +295,21 @@ select:focus-visible,
 [tabindex='-1']:focus,
 [tabindex='-1']:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 /* 포인터로 모달을 닫았을 때 복원된 포커스에는 링을 그리지 않는다.
    (useModal이 blur 시 자동으로 해제) */
 [data-focus-ring='off']:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 /* 검색 결과 하이라이트 */
 mark {
   background-color: var(--mark-bg);
   color: var(--mark-text);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0 2px;
   font-weight: inherit;
 }
@@ -299,6 +325,14 @@ mark {
 
 /* 모션 민감 사용자 */
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
   html {
     scroll-behavior: auto;
   }
@@ -430,5 +464,144 @@ mark {
 
   .glass-btn-primary:hover:not(:disabled) {
     filter: brightness(1.06);
+  }
+}
+
+/* 고대비 선호: 힌트/보조 텍스트와 경계선을 전경·컨트롤 수준으로 승격 */
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme='dark'] {
+    --color-text-hint: var(--color-foreground);
+    --color-text-subtle: var(--color-foreground);
+    --color-primary-text: var(--color-foreground);
+    --brand-primary: var(--color-foreground);
+    --glass-border: var(--border-control);
+    --glass-border-subtle: var(--border-control);
+    --glass-border-strong: var(--focus-ring-inner);
+  }
+}
+
+/* Windows 고대비(forced-colors): 시스템 색으로 활성 상태와 포커스 보장 */
+@media (forced-colors: active) {
+  .feed-tab.is-active,
+  .composer-type-btn.is-active,
+  .feed-sort-btn.is-active,
+  [aria-pressed='true'],
+  [aria-current='page'] {
+    border: 2px solid Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  .glass-btn-primary,
+  .skip-link,
+  .admin-fab,
+  .toast-pill {
+    border: 1px solid ButtonText;
+  }
+
+  :focus-visible,
+  .skip-link:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+    box-shadow: none !important;
+  }
+}
+
+/* 인쇄: 장식·고정 UI를 제거하고 라이트 가독성으로 재정의 */
+@media print {
+  .ambient-bg,
+  .global-header,
+  .detail-page-header,
+  .app-footer,
+  .admin-fab,
+  .toast-pill,
+  .composer-footer,
+  .search-header {
+    display: none !important;
+  }
+
+  :root,
+  :root[data-theme='dark'] {
+    --primitive-page: #ffffff;
+    --primitive-ink: #000000;
+    --primitive-card: #ffffff;
+    --primitive-muted: #ffffff;
+    --primitive-muted-foreground: #222222;
+    --primitive-primary: #000000;
+    --primitive-border: #999999;
+    --color-background: var(--primitive-page);
+    --color-bg-base: var(--primitive-page);
+    --color-foreground: var(--primitive-ink);
+    --color-text-default: var(--primitive-ink);
+    --color-text-strong: var(--primitive-ink);
+    --color-text-subtle: var(--primitive-muted-foreground);
+    --color-text-hint: var(--primitive-muted-foreground);
+    --color-primary-text: var(--primitive-ink);
+    --brand-primary: var(--primitive-ink);
+    --brand-gradient: none;
+    --color-ring: var(--primitive-ink);
+    --focus-ring-inner: var(--primitive-ink);
+    --focus-ring-outer: var(--primitive-card);
+    --surface-content: var(--primitive-card);
+    --surface-overlay: var(--primitive-card);
+    --surface-header: var(--primitive-card);
+    --glass-bg: var(--surface-content);
+    --glass-bg-subtle: var(--surface-content);
+    --glass-bg-hover: var(--surface-content);
+    --glass-bg-fallback: var(--surface-content);
+    --glass-btn-bg: var(--surface-content);
+    --glass-btn-text: var(--primitive-ink);
+    --glass-border: var(--primitive-border);
+    --glass-border-subtle: var(--primitive-border);
+    --glass-border-strong: var(--primitive-primary);
+    --glass-badge-bg: var(--surface-content);
+    --glass-badge-text: var(--primitive-ink);
+    --note-badge-bg: var(--surface-content);
+    --note-badge-text: var(--primitive-ink);
+    --news-badge-bg: var(--surface-content);
+    --news-badge-text: var(--primitive-ink);
+    --pill-active-bg: var(--surface-content);
+    --pill-active-text: var(--primitive-ink);
+    --mark-bg: var(--surface-content);
+    --mark-text: var(--primitive-ink);
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    background: var(--color-bg-base);
+    color: var(--color-text-default);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+
+  .glass-card,
+  .glass-panel,
+  .glass-panel-strong {
+    background-color: var(--surface-content);
+    background-image: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+    border-color: var(--glass-border);
+  }
+
+  .glass-btn-primary,
+  .skip-link {
+    background: var(--surface-content);
+    color: var(--color-text-default);
+    border-color: var(--glass-border);
+  }
+
+  .feed-layout,
+  .detail-article-wrap {
+    max-width: none;
+    padding: 0;
+  }
+
+  .detail-body a::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
   }
 }

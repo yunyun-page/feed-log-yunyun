@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+﻿import { useState, useCallback, useRef, useEffect } from 'react';
 
 export type ToastVariant = 'info' | 'success' | 'error';
 
@@ -18,6 +18,14 @@ interface ToastTimerControls {
   dismiss: () => void;
 }
 
+interface QueuedToast {
+  message: string;
+  variant: ToastVariant;
+  options?: ToastOptions;
+}
+
+const MAX_QUEUE = 3;
+
 let activeToastControls: ToastTimerControls | null = null;
 
 export function pauseActiveToast(): void {
@@ -32,6 +40,10 @@ export function dismissActiveToast(): void {
   activeToastControls?.dismiss();
 }
 
+export function getToastLive(variant: ToastVariant): 'polite' | 'assertive' {
+  return variant === 'error' ? 'assertive' : 'polite';
+}
+
 export function useToast(durationMs = 3000) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastVariant, setToastVariant] = useState<ToastVariant>('info');
@@ -43,6 +55,8 @@ export function useToast(durationMs = 3000) {
   const startedAtRef = useRef(0);
   const isPausedRef = useRef(false);
   const controlsRef = useRef<ToastTimerControls | null>(null);
+  const pendingRef = useRef<QueuedToast[]>([]);
+  const showingRef = useRef(false);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -57,13 +71,58 @@ export function useToast(durationMs = 3000) {
     }
   }, []);
 
+  const showNowRef = useRef<(msg: string, variant?: ToastVariant, options?: ToastOptions) => void>(() => {});
+
+  const promoteNext = useCallback(() => {
+    const next = pendingRef.current.shift();
+    if (next) {
+      // Defer to allow state to settle before showing next
+      window.setTimeout(() => {
+        showNowRef.current(next.message, next.variant, next.options);
+      }, 0);
+    }
+  }, []);
+
   const dismissToast = useCallback(() => {
     clearTimer();
     isPausedRef.current = false;
+    showingRef.current = false;
     setToastMessage(null);
     setToastAction(null);
     releaseActiveControls();
-  }, [clearTimer, releaseActiveControls]);
+    promoteNext();
+  }, [clearTimer, promoteNext, releaseActiveControls]);
+
+  const showNow = useCallback((msg: string, variant: ToastVariant = 'info', options?: ToastOptions) => {
+    clearTimer();
+    const base = options?.durationMs ?? durationMs;
+    const effectiveDuration =
+      options?.action !== undefined
+        ? Math.max(base, 6000)
+        : variant === 'error'
+          ? Math.max(base, 5000)
+          : base;
+    isPausedRef.current = false;
+    remainingMsRef.current = effectiveDuration;
+    startedAtRef.current = Date.now();
+    showingRef.current = true;
+    setToastMessage(msg);
+    setToastVariant(variant);
+    setToastDurationMs(effectiveDuration);
+    setToastAction(options?.action ?? null);
+    setToastKey((prev) => prev + 1);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      isPausedRef.current = false;
+      showingRef.current = false;
+      setToastMessage(null);
+      setToastAction(null);
+      releaseActiveControls();
+      promoteNext();
+    }, effectiveDuration);
+  }, [clearTimer, durationMs, promoteNext, releaseActiveControls]);
+
+  useEffect(() => { showNowRef.current = showNow; }, [showNow]);
 
   const pauseToast = useCallback(() => {
     if (timerRef.current === null || isPausedRef.current) {
@@ -89,34 +148,34 @@ export function useToast(durationMs = 3000) {
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
       isPausedRef.current = false;
-      dismissToast();
+      showingRef.current = false;
+      setToastMessage(null);
+      setToastAction(null);
+      releaseActiveControls();
+      promoteNext();
     }, remainingMsRef.current);
-  }, [dismissToast]);
+  }, [dismissToast, promoteNext, releaseActiveControls]);
 
   const showToast = useCallback(
     (msg: string, variant: ToastVariant = 'info', options?: ToastOptions) => {
-      clearTimer();
-      // 에러는 읽을 시간을 벌어 5초 유지한다 (일반 토스트 3s, 실행 취소 액션은 6s).
-      const base = options?.durationMs ?? durationMs;
-      const effectiveDuration =
-        options?.action !== undefined
-          ? Math.max(base, 6000)
-          : variant === 'error'
-            ? Math.max(base, 5000)
-            : base;
-      isPausedRef.current = false;
-      remainingMsRef.current = effectiveDuration;
-      startedAtRef.current = Date.now();
-      setToastMessage(msg);
-      setToastVariant(variant);
-      setToastDurationMs(effectiveDuration);
-      setToastAction(options?.action ?? null);
-      setToastKey((prev) => prev + 1);
-      timerRef.current = window.setTimeout(() => {
-        timerRef.current = null;
-        isPausedRef.current = false;
-        dismissToast();
-      }, effectiveDuration);
+      if (showingRef.current) {
+        pendingRef.current.push({ message: msg, variant, options });
+        // keep total max 3 (1 showing + up to 2 pending)
+        while (pendingRef.current.length > MAX_QUEUE - 1) {
+          const dropIdx = pendingRef.current.findIndex((q) => !q.options?.action);
+          if (dropIdx > -1) pendingRef.current.splice(dropIdx, 1);
+          else pendingRef.current.shift();
+        }
+        return;
+      }
+      showNow(msg, variant, options);
+    },
+    [showNow]
+  );
+
+  // Keep active controls in sync with current toast
+  useEffect(() => {
+    if (toastMessage !== null) {
       const controls: ToastTimerControls = {
         pause: pauseToast,
         resume: resumeToast,
@@ -124,14 +183,18 @@ export function useToast(durationMs = 3000) {
       };
       controlsRef.current = controls;
       activeToastControls = controls;
-    },
-    [clearTimer, dismissToast, durationMs, pauseToast, resumeToast]
-  );
+    } else {
+      showingRef.current = false;
+      releaseActiveControls();
+    }
+  }, [toastMessage, toastKey, pauseToast, resumeToast, dismissToast, releaseActiveControls]);
 
   useEffect(() => {
     return () => {
       clearTimer();
       isPausedRef.current = false;
+      pendingRef.current = [];
+      showingRef.current = false;
       releaseActiveControls();
     };
   }, [clearTimer, releaseActiveControls]);
@@ -146,3 +209,4 @@ export function useToast(durationMs = 3000) {
     dismissToast,
   };
 }
+

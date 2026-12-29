@@ -13,11 +13,19 @@ import type {
 export class ApiError extends Error {
   status: number;
   data: Record<string, unknown>;
-  constructor(message: string, status: number, data: Record<string, unknown> = {}) {
+  /** 429 응답의 Retry-After(초). 없으면 undefined. */
+  retryAfter?: number;
+  constructor(
+    message: string,
+    status: number,
+    data: Record<string, unknown> = {},
+    retryAfter?: number
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.data = data;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -28,7 +36,16 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
-    throw new ApiError(data.error || `요청 실패 (${res.status})`, res.status, data as Record<string, unknown>);
+    const retryAfterRaw = res.headers.get('Retry-After');
+    const retryAfterParsed = retryAfterRaw ? Number.parseInt(retryAfterRaw, 10) : Number.NaN;
+    const retryAfter =
+      Number.isFinite(retryAfterParsed) && retryAfterParsed > 0 ? retryAfterParsed : undefined;
+    throw new ApiError(
+      data.error || `요청 실패 (${res.status})`,
+      res.status,
+      data as Record<string, unknown>,
+      retryAfter
+    );
   }
   return data;
 }

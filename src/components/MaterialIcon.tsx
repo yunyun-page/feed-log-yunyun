@@ -77,7 +77,7 @@ function renderIconPath(name: string, filled: boolean): ReactNode {
       return filled ? (
         <>
           <circle cx="12" cy="12" r="9.5" fill="currentColor" stroke="none" />
-          <path d="m8.2 12.2 2.5 2.5 5.1-5.2" stroke="var(--color-bg-base, #fff)" strokeWidth={2.2} />
+          <path d="m8.2 12.2 2.5 2.5 5.1-5.2" stroke="var(--color-bg-base)" strokeWidth={2.2} />
         </>
       ) : (
         <>

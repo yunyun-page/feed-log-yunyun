@@ -1,0 +1,35 @@
+{
+  "domain": "product",
+  "query": "personal knowledge archive reading notes bookmarks research library",
+  "file": "products.csv",
+  "count": 3,
+  "results": [
+    {
+      "Product Type": "Book & Reading Tracker",
+      "Keywords": "book, reading, tracker, goodreads, library, shelf, progress, review, notes, goal, literature",
+      "Primary Style Recommendation": "Swiss Modernism 2.0 + Minimalism & Swiss Style",
+      "Secondary Styles": "E-Ink / Paper , Soft UI Evolution",
+      "Landing Page Pattern": "Social Proof-Focused + Feature-Rich",
+      "Dashboard Style (if applicable)": "N/A - Library focused",
+      "Color Palette Focus": "Warm paper white + ink brown + reading progress green + book cover colors"
+    },
+    {
+      "Product Type": "Bookmark & Read-Later",
+      "Keywords": "bookmark, read-later, save, article, pocket, link, reading, archive, collection, raindrop",
+      "Primary Style Recommendation": "Minimalism & Swiss Style + Flat Design",
+      "Secondary Styles": "Editorial Grid / Magazine , Swiss Modernism 2.0",
+      "Landing Page Pattern": "Minimal & Direct + Demo",
+      "Dashboard Style (if applicable)": "N/A - List focused",
+      "Color Palette Focus": "Paper warm white + ink neutral + minimal accent + tag colors"
+    },
+    {
+      "Product Type": "Research Lab / University Department",
+      "Keywords": "research-lab, university-department, academic-lab, principal-investigator, lab-members, publications, research-group, pi-page",
+      "Primary Style Recommendation": "Swiss Modernism 2.0 + Minimalism & Swiss Style",
+      "Secondary Styles": "Editorial Grid / Magazine , Accessible & Ethical",
+      "Landing Page Pattern": "Overview + People + Publications",
+      "Dashboard Style (if applicable)": "N/A - Academic focused",
+      "Color Palette Focus": "Institutional navy + white + research area accent colors + serif headings"
+    }
+  ]
+}
