@@ -2372,12 +2372,14 @@
   bottom: max(24px, env(safe-area-inset-bottom, 24px));
   z-index: 1400;
   width: min(max-content, calc(100vw - 32px));
-  padding: var(--space-3) var(--space-5);
-  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--toast-border);
+  border-radius: var(--radius-lg);
   background: var(--toast-bg);
   color: var(--toast-text);
+  box-shadow: var(--toast-shadow);
   font-size: var(--text-body);
-  font-weight: 700;
+  font-weight: 600;
   backdrop-filter: blur(var(--blur-overlay));
   animation: toastSlideFade 2.4s ease forwards;
   transform: translateX(-50%);
@@ -2401,15 +2403,18 @@
 }
 
 .toast-pill--success {
-  border: 1px solid var(--toast-success-border);
+  border-color: var(--toast-success-border);
+  border-left: 3px solid var(--toast-success);
 }
 
 .toast-pill--error {
-  border: 1px solid var(--toast-error-border);
+  border-color: var(--toast-error-border);
+  border-left: 3px solid var(--toast-error);
 }
 
 .toast-pill--info {
-  border: 1px solid var(--toast-info-border);
+  border-color: var(--toast-info-border);
+  border-left: 3px solid var(--toast-info);
 }
 
 .toast-icon {
@@ -3605,13 +3610,24 @@
   margin-left: var(--space-1);
   padding: var(--space-1) var(--space-3);
   min-height: 28px;
-  border: 1px solid var(--overlay-border);
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: inherit;
+  border-radius: var(--radius-md);
   font-size: var(--text-sm);
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    opacity var(--dur-fast) ease;
+}
+
+.toast-action-btn {
+  border: 1px solid transparent;
+  background: var(--toast-action-bg);
+  color: var(--toast-action-text);
+}
+
+.toast-action-btn:hover {
+  background: var(--toast-action-bg-hover);
 }
 
 .toast-action-btn::after,
@@ -3624,19 +3640,21 @@
 .toast-close-btn {
   width: 28px;
   padding: 0;
+  border: 1px solid var(--toast-close-border);
+  background: transparent;
+  color: var(--color-text-subtle);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-.toast-action-btn:hover,
 .toast-close-btn:hover {
-  background: var(--overlay-hover);
+  background: var(--toast-close-hover);
+  color: var(--toast-text);
 }
 
 .toast-action-btn:active,
 .toast-close-btn:active {
-  background: var(--overlay-hover);
   opacity: 0.85;
 }
 

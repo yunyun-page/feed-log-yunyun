@@ -105,6 +105,9 @@ const MESSAGES = {
     'toast.linkCopied': '퍼머링크를 복사했습니다.',
     'toast.restored': '포스트를 복원했습니다.',
     'toast.undo': '실행 취소',
+    'toast.appUpdating': '새 버전이 배포되어 잠시 후 새로고침됩니다.',
+    'toast.appUpdated': '최신 버전으로 업데이트되었습니다.',
+    'toast.reloadNow': '지금 새로고침',
     // search / feed
     'search.clearTag': '태그 필터 해제: #{name}',
     'search.recentRemove': '최근 검색에서 "{q}" 삭제',
@@ -309,6 +312,9 @@ const MESSAGES = {
     'toast.linkCopied': 'Permalink copied.',
     'toast.restored': 'Post restored.',
     'toast.undo': 'Undo',
+    'toast.appUpdating': 'A new version is available. Reloading shortly.',
+    'toast.appUpdated': 'Updated to the latest version.',
+    'toast.reloadNow': 'Reload now',
     // search / feed
     'search.clearTag': 'Remove tag filter: #{name}',
     'search.recentRemove': 'Remove "{q}" from recent searches',
