@@ -51,19 +51,16 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "${{ github.event.pull_request.base.sha }}" ]; then
             echo "lockfile=true" >> "$GITHUB_OUTPUT"
-            echo "wrangler=true" >> "$GITHUB_OUTPUT"
           else
             CHANGED=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}" || true)
             echo "lockfile=$(echo "$CHANGED" | grep -q '^package-lock\.json$' && echo true || echo false)" >> "$GITHUB_OUTPUT"
-            echo "wrangler=$(echo "$CHANGED" | grep -q '^wrangler\.jsonc$' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Audit dependencies (when lockfile changed)
         if: steps.changes.outputs.lockfile == 'true'
         run: npm audit --audit-level=high
 
-      - name: Generate Cloudflare Worker types (when wrangler.jsonc changed)
-        if: steps.changes.outputs.wrangler == 'true'
+      - name: Generate Cloudflare Worker types
         run: npm run cf:types
 
       - name: Parallel Verify (lint, typecheck, test, vite build)
