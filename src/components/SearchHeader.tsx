@@ -138,6 +138,11 @@ export function SearchHeader({
               <CloseIcon width={16} height={16} />
             </button>
           )}
+          {!query && (
+            <kbd className="search-kbd-hint" aria-hidden="true">
+              /
+            </kbd>
+          )}
           <button
             type="button"
             className="sidebar-reset-link search-arrow-btn"

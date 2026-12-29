@@ -8,6 +8,7 @@ import { FeedToolbar } from './FeedToolbar.tsx';
 import { AlertIcon, InboxIcon } from './Icons.tsx';
 import { SearchHeader } from './SearchHeader.tsx';
 import { ShortcutsDialog } from './ShortcutsDialog.tsx';
+import { formatCompactCount } from '../utils/format.ts';
 
 interface FeedPageProps {
   filters: ReturnType<typeof useFeedFilters>;
@@ -163,6 +164,24 @@ export function FeedPage({
               <h1 className="feed-hero-title" id="feed-hero-title">
                 {t('hero.title')}
               </h1>
+            </div>
+            <div className="feed-metrics-strip" aria-label="Archive statistics">
+              <div className="feed-metric-cell">
+                <span className="feed-metric-value">{formatCompactCount(stats.totalCount)}</span>
+                <span className="feed-metric-label">{t('nav.all')}</span>
+              </div>
+              <div className="feed-metric-cell">
+                <span className="feed-metric-value">{formatCompactCount(stats.noteCount)}</span>
+                <span className="feed-metric-label">{t('nav.note')}</span>
+              </div>
+              <div className="feed-metric-cell">
+                <span className="feed-metric-value">{formatCompactCount(stats.newsCount)}</span>
+                <span className="feed-metric-label">{t('nav.news')}</span>
+              </div>
+              <div className="feed-metric-cell">
+                <span className="feed-metric-value">{formatCompactCount(stats.totalViews)}</span>
+                <span className="feed-metric-label">Views</span>
+              </div>
             </div>
           </div>
           <FeedToolbar
