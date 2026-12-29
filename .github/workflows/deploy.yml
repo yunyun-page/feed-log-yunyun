@@ -63,15 +63,12 @@ jobs:
           BEFORE="${{ github.event.before }}"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
             echo "migrations=true" >> "$GITHUB_OUTPUT"
-            echo "wrangler=true" >> "$GITHUB_OUTPUT"
           else
             CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}" || true)
             echo "migrations=$(echo "$CHANGED" | grep -q '^migrations/' && echo true || echo false)" >> "$GITHUB_OUTPUT"
-            echo "wrangler=$(echo "$CHANGED" | grep -q '^wrangler\.jsonc$' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Generate Cloudflare Worker types (when wrangler.jsonc changed)
-        if: steps.changes.outputs.wrangler == 'true'
+      - name: Generate Cloudflare Worker types
         run: npm run cf:types
 
       - name: Parallel Verify (lint, typecheck, test, vite build)
