@@ -155,7 +155,7 @@ export function FeedPage({
   return (
     <>
       <main className="center-feed-col" id="main-feed" tabIndex={-1}>
-        {/* Stitch 메인 규격: 히어로(eyebrow+제목) 우측 필터 탭, 아래 검색+정렬 행 */}
+        {/* 블로그 매스트헤드: eyebrow+제목 → 언더라인 탭 네비 → 검색+정렬 행 */}
         <section className="feed-hero" aria-labelledby="feed-hero-title">
           <div className="feed-hero-row">
             <div className="feed-hero-text">
@@ -164,13 +164,13 @@ export function FeedPage({
                 {t('hero.title')}
               </h1>
             </div>
-            <FeedToolbar
-              activeTab={activeTab}
-              onSelectTab={setActiveTab}
-              bookmarkCount={bookmarkCount}
-              stats={stats}
-            />
           </div>
+          <FeedToolbar
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            bookmarkCount={bookmarkCount}
+            stats={stats}
+          />
           <div className="feed-search-row">
             <SearchHeader
               active={active}
