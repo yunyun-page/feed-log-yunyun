@@ -4,11 +4,6 @@ on:
   pull_request:
     branches:
       - master
-    paths-ignore:
-      - 'docs/**'
-      - 'reports/**'
-      - 'design/**'
-      - '**.md'
   workflow_dispatch:
 
 permissions:
@@ -30,12 +25,39 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Detect changed paths
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "${{ github.event.pull_request.base.sha }}" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "lockfile=true" >> "$GITHUB_OUTPUT"
+          else
+            CHANGED=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}" || true)
+            if [ -z "$CHANGED" ]; then
+              echo "code=true" >> "$GITHUB_OUTPUT"
+              echo "lockfile=false" >> "$GITHUB_OUTPUT"
+            else
+              if echo "$CHANGED" | grep -Evq '^(docs/|reports/|design/|.*\.md$)'; then
+                echo "code=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "code=false" >> "$GITHUB_OUTPUT"
+              fi
+              echo "lockfile=$(echo "$CHANGED" | grep -q '^package-lock\.json$' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Skip code checks for docs-only changes
+        if: steps.changes.outputs.code != 'true'
+        run: echo "Only documentation/design/report files changed; skipping build and test steps."
+
       - name: Setup Node.js
+        if: steps.changes.outputs.code == 'true'
         uses: actions/setup-node@v7
         with:
           node-version: '24'
 
       - name: Cache node_modules
+        if: steps.changes.outputs.code == 'true'
         id: nm-cache
         uses: actions/cache@v4
         with:
@@ -43,27 +65,19 @@ jobs:
           key: nm-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies (cache miss only)
-        if: steps.nm-cache.outputs.cache-hit != 'true'
+        if: steps.changes.outputs.code == 'true' && steps.nm-cache.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
-      - name: Detect changed paths
-        id: changes
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "${{ github.event.pull_request.base.sha }}" ]; then
-            echo "lockfile=true" >> "$GITHUB_OUTPUT"
-          else
-            CHANGED=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}" || true)
-            echo "lockfile=$(echo "$CHANGED" | grep -q '^package-lock\.json$' && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Audit dependencies (when lockfile changed)
-        if: steps.changes.outputs.lockfile == 'true'
+        if: steps.changes.outputs.code == 'true' && steps.changes.outputs.lockfile == 'true'
         run: npm audit --audit-level=high
 
       - name: Generate Cloudflare Worker types
+        if: steps.changes.outputs.code == 'true'
         run: npm run cf:types
 
       - name: Parallel Verify (lint, typecheck, test, vite build)
+        if: steps.changes.outputs.code == 'true'
         run: |
           set -euo pipefail
           npm run lint & p1=$!
@@ -78,4 +92,5 @@ jobs:
           exit "$fail"
 
       - name: Wrangler deploy dry-run
+        if: steps.changes.outputs.code == 'true'
         run: npx wrangler deploy --dry-run
