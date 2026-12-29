@@ -1871,15 +1871,25 @@
 }
 
 .feed-skeleton {
-  padding: var(--space-5) var(--space-6);
+  background: transparent;
+  background-image: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
+  border-bottom: 1px solid var(--blog-rule);
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--space-6) 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  height: 100%;
 }
 
 .feed-skeleton--featured {
-  padding: var(--space-6);
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-7);
+  border-top: 2px solid var(--blog-accent);
+  margin-top: -1px;
 }
 
 .feed-skeleton--featured .skeleton-title {
@@ -1892,12 +1902,6 @@
   aspect-ratio: 16 / 9;
   max-height: 180px;
   border-radius: var(--radius-lg);
-}
-
-@media (min-width: 768px) {
-  .feed-list .feed-skeleton--featured {
-    grid-column: 1 / -1;
-  }
 }
 
 .image-error {
@@ -2819,7 +2823,7 @@
   flex-direction: column;
   gap: var(--space-4);
   padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--glass-border-subtle);
+  border-bottom: 1px solid var(--blog-rule);
 }
 
 .detail-meta-row {
@@ -3510,8 +3514,9 @@
    고도화 (Track A/B/C) — ARIA Feed · 읽음 필터 · Undo 토스트 · 스켈레톤
    ========================================================================== */
 .feed-card:focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 3px;
+  outline: 2px solid var(--blog-accent);
+  outline-offset: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .feed-card--read {

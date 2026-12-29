@@ -1,21 +1,16 @@
 # Feed Page Overrides
 
-These rules override `MASTER.md` only where the feed differs from the global system.
+These rules override `MASTER.md` only where the main blog index differs from the global system.
 
 ## Layout
 
-- Use the centered feed shell with a compact hero, search row, filter tabs, and timeline.
-- Keep one column below 768px and use the editorial two-column grid at 768px and above.
-- Preserve the skip link, visible keyboard focus, result status announcements, and empty-state recovery actions.
-
-## Density and typography
-
-- Use the standard spacing scale and compact metadata typography.
-- Increase detail reading text on larger screens; do not shrink body text to fit more cards.
+- Centered single-column shell (`780px`) on all breakpoints — do not switch to a 2-column grid at `768px+`.
+- Masthead stack: eyebrow → serif display `<h1>` → hairline bottom rule → underline tab navigation (`FeedToolbar`) → compact search bar with right-aligned underline sort toggles → result count.
+- Articles are borderless entries separated by `--blog-rule` hairline dividers; the first article (`feed-card--featured`) gets a `2px` `--blog-accent` top bar and enlarged serif headline.
+- Loading skeletons (`FeedCardSkeleton`) mirror the borderless hairline layout and top accent bar so content swap never shifts layout.
 
 ## Accessibility
 
-- Provide a visible focus ring on every card and action.
-- Keep recent-search and filter controls keyboard reachable.
-- Show useful empty and error states instead of a blank screen or a bare zero count.
-- Respect reduced motion for card reveals and skeleton shimmer.
+- Visible `--blog-accent` focus ring on every article (`feed-card:focus-visible`), tab, sort control, and action button.
+- Underline tabs expose `aria-pressed`; sort controls expose `aria-pressed`; result count uses `role="status"` and `aria-atomic="true"`.
+- Reduced motion disables reveal stagger and skeleton shimmer.
